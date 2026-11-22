@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 
@@ -26,6 +25,13 @@ private fun permisosNecesarios(): Array<String> =
         arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
     } else {
         arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
+private fun permisosAPedir(): Array<String> =
+    if (Build.VERSION.SDK_INT >= 33) {
+        permisosNecesarios() + Manifest.permission.POST_NOTIFICATIONS
+    } else {
+        permisosNecesarios()
     }
 
 private fun tienePermiso(ctx: Context): Boolean =
@@ -41,17 +47,15 @@ fun PanelSubida() {
     val pedir = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permiso = tienePermiso(ctx) }
-    val vista = LocalView.current
-    SideEffect { vista.keepScreenOn = p.corriendo }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!permiso) {
             Text(
-                "Para subir tus fotos y videos, la app necesita ver tu galería. Elige «Permitir todo».",
+                "Para subir tus fotos y videos, la app necesita ver tu galería y mostrar una notificación. Elige «Permitir todo».",
                 style = MaterialTheme.typography.bodyLarge
             )
             Button(
-                onClick = { pedir.launch(permisosNecesarios()) },
+                onClick = { pedir.launch(permisosAPedir()) },
                 modifier = Modifier.fillMaxWidth().height(56.dp)
             ) { Text("Dar permiso") }
         } else {
@@ -62,14 +66,23 @@ fun PanelSubida() {
                 )
                 Text("Subidos ${p.subidos} de ${p.total}", style = MaterialTheme.typography.titleMedium)
             }
+            if (p.errores > 0) {
+                Text("Con error: ${p.errores}", style = MaterialTheme.typography.bodyMedium)
+            }
             if (p.actual.isNotEmpty()) {
                 Text("Subiendo: ${p.actual}", style = MaterialTheme.typography.bodyMedium)
             }
             p.mensaje?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Text(
+                "Sigue subiendo aunque salgas de la app. Mejor con Wi-Fi.",
+                style = MaterialTheme.typography.bodySmall
+            )
             Button(
-                onClick = { if (p.corriendo) Subidor.detener() else Subidor.iniciar(ctx) },
+                onClick = {
+                    if (p.corriendo) ServicioSubida.parar(ctx) else ServicioSubida.arrancar(ctx)
+                },
                 modifier = Modifier.fillMaxWidth().height(56.dp)
-            ) { Text(if (p.corriendo) "Pausar" else "Subir 5 de prueba") }
+            ) { Text(if (p.corriendo) "Pausar" else "Subir todo") }
         }
     }
 }

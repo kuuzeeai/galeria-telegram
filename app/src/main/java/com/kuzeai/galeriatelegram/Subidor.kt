@@ -40,12 +40,13 @@ object Subidor {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var trabajo: Job? = null
 
-    fun iniciar(ctx: Context) {
+    fun iniciar(ctx: Context, limite: Int = LIMITE_PRUEBA) {
         if (trabajo?.isActive == true) return
         val app = ctx.applicationContext
+        progreso.update { it.copy(corriendo = true) }
         trabajo = scope.launch {
             try {
-                subirTodo(app)
+                subirTodo(app, limite)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -56,6 +57,10 @@ object Subidor {
         }
     }
 
+    suspend fun esperar() {
+        trabajo?.join()
+    }
+
     fun detener() {
         trabajo?.cancel()
     }
@@ -64,7 +69,7 @@ object Subidor {
         progreso.update { it.copy(mensaje = texto) }
     }
 
-    private suspend fun subirTodo(ctx: Context) {
+    private suspend fun subirTodo(ctx: Context, limite: Int) {
         val c = TelegramAuth.cliente
         if (c == null) {
             aviso("Telegram no está listo")
@@ -73,7 +78,7 @@ object Subidor {
         progreso.value = Progreso(corriendo = true, mensaje = "Buscando tus archivos…")
         val canal = obtenerCanal(ctx, c) ?: return
         val ya = leerSubidos(ctx)
-        val pendientes = listar(ctx).filter { it.id !in ya }.take(LIMITE_PRUEBA)
+        val pendientes = listar(ctx).filter { it.id !in ya }.take(limite)
         progreso.value = Progreso(
             corriendo = true,
             total = pendientes.size,
@@ -172,7 +177,7 @@ object Subidor {
             while (c.moveToNext()) {
                 val ruta = c.getString(iRuta) ?: continue
                 val archivo = File(ruta)
-                if (!archivo.exists()) continue
+                if (!archivo.exists() || archivo.length() > 2_000_000_000L) continue
                 val nombre = c.getString(iNombre) ?: archivo.name
                 if (nombre.startsWith(".")) continue
                 lista.add(Archivo(c.getLong(iId), ruta, nombre))
