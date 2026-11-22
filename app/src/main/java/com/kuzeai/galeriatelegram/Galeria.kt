@@ -18,6 +18,7 @@ import org.json.JSONObject
 import androidx.core.content.FileProvider
 import java.io.File
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
@@ -54,6 +55,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -77,10 +80,12 @@ import dev.g000sha256.tdl.TdlClient
 import dev.g000sha256.tdl.TdlResult
 import dev.g000sha256.tdl.dto.MessageDocument
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -252,6 +257,47 @@ private fun Context.actividad(): Activity? {
 }
 
 @Composable
+private fun CabeceraGaleria(
+    subtitulo: String,
+    filtro: Int,
+    alFiltrar: (Int) -> Unit,
+    alAjustes: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 40.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Galería", style = MaterialTheme.typography.headlineLargeEmphasized)
+                Text(
+                    subtitulo,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            FilledTonalIconButton(onClick = alAjustes, modifier = Modifier.size(52.dp)) {
+                Icon(painterResource(R.drawable.ic_ajustes), contentDescription = "Ajustes")
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("Todo", "Fotos", "Videos").forEachIndexed { i, t ->
+                FilterChip(
+                    selected = filtro == i,
+                    onClick = { alFiltrar(i) },
+                    shape = CircleShape,
+                    label = { Text(t) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun Galeria(
     modifier: Modifier = Modifier,
     elementos: List<ItemGaleria>?,
@@ -259,6 +305,7 @@ fun Galeria(
     cuadricula: LazyGridState,
     busqueda: Boolean,
     alCerrarBusqueda: () -> Unit,
+    alAjustes: () -> Unit,
     favoritos: Set<Long>,
     alFavorito: (ItemGaleria) -> Unit,
     albumes: Map<String, Set<Long>>,
@@ -269,7 +316,6 @@ fun Galeria(
     var navegables by remember { mutableStateOf<List<ItemGaleria>>(emptyList()) }
     var texto by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val foco = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -284,13 +330,11 @@ fun Galeria(
         if (busqueda) { delay(150); runCatching { foco.requestFocus() } } else texto = ""
     }
 
-    Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
-        LargeFlexibleTopAppBar(
-            title = { Text("Galería", style = MaterialTheme.typography.headlineLargeEmphasized) },
-            subtitle = {
-                Text(if (elementos == null) "Cargando…" else "${elementos.size} elementos")
-            },
-            scrollBehavior = scroll
+    Column(modifier.fillMaxSize()) {
+        Spacer(
+            Modifier.fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(MaterialTheme.colorScheme.surface)
         )
         AnimatedVisibility(visible = busqueda, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
             TextField(
@@ -315,59 +359,60 @@ fun Galeria(
                     .focusRequester(foco)
             )
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("Todo", "Fotos", "Videos", "Favoritos").forEachIndexed { i, t ->
-                FilterChip(
-                    selected = filtro == i,
-                    onClick = { filtro = i },
-                    shape = CircleShape,
-                    label = { Text(t) },
-                    leadingIcon = if (i == 3) {
-                        { Icon(painterResource(R.drawable.ic_corazon_lleno), null, Modifier.size(18.dp)) }
-                    } else null
+        Box(Modifier.fillMaxSize()) {
+            val cabecera: @Composable () -> Unit = {
+                CabeceraGaleria(
+                    subtitulo = if (elementos == null) "Cargando…" else "${elementos.size} elementos",
+                    filtro = filtro,
+                    alFiltrar = { filtro = it },
+                    alAjustes = alAjustes
                 )
             }
-        }
-        Box(Modifier.fillMaxSize()) {
             if (elementos == null) {
-                ContainedLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+                Column(Modifier.fillMaxSize()) {
+                    cabecera()
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        ContainedLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+                    }
+                }
             } else {
-                val visibles = remember(elementos, texto, filtro, favoritos) {
+                val visibles = remember(elementos, texto, filtro) {
                     elementos.filter {
-                        (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo) ||
-                            (filtro == 3 && it.id in favoritos)) &&
+                        (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo)) &&
                             (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true))
                     }
                 }
                 if (visibles.isEmpty()) {
-                    Column(
-                        Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Box(
-                            Modifier.size(112.dp)
-                                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_galeria), null,
-                                Modifier.size(48.dp),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
+                    Column(Modifier.fillMaxSize()) {
+                        cabecera()
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            Column(
+                                Modifier.align(Alignment.Center),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Box(
+                                    Modifier.size(112.dp)
+                                        .background(MaterialTheme.colorScheme.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_galeria), null,
+                                        Modifier.size(48.dp),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                                Text("Nada por aquí", style = MaterialTheme.typography.titleLargeEmphasized)
+                            }
                         }
-                        Text("Nada por aquí", style = MaterialTheme.typography.titleLargeEmphasized)
                     }
                 } else {
                     Cuadricula(
                         lista = visibles,
                         estado = cuadricula,
                         conCarrusel = filtro == 0 && texto.isBlank() && visibles.size >= 3,
-                        favoritos = favoritos
+                        favoritos = favoritos,
+                        cabecera = cabecera
                     ) { navegables = visibles; abierto = it }
                 }
             }
@@ -404,6 +449,7 @@ internal fun Cuadricula(
     estado: LazyGridState,
     conCarrusel: Boolean,
     favoritos: Set<Long>,
+    cabecera: (@Composable () -> Unit)? = null,
     alTocar: (ItemGaleria) -> Unit
 ) {
     val grupos = remember(lista) { lista.groupBy { nombreMes(it.fecha) } }
@@ -414,9 +460,12 @@ internal fun Cuadricula(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        if (cabecera != null) {
+            item(key = "cabecera", span = { GridItemSpan(maxLineSpan) }) { cabecera() }
+        }
         if (conCarrusel) {
             item(key = "carrusel", span = { GridItemSpan(maxLineSpan) }) {
-                Carrusel(lista.take(8), alTocar)
+                Carrusel(lista, alTocar)
             }
         }
         grupos.entries.forEachIndexed { n, (mes, items) ->
@@ -449,20 +498,44 @@ internal fun Cuadricula(
     }
 }
 
+/** 5 fotos que cambian cada día: primero las de hace casi un año o más, y si faltan, otras. */
+private fun elegirDelDia(lista: List<ItemGaleria>): List<ItemGaleria> {
+    val limite = System.currentTimeMillis() / 1000 - 330L * 24 * 3600
+    val azar = Random(LocalDate.now().toEpochDay())
+    val (viejos, nuevos) = lista.partition { it.fecha <= limite }
+    return (viejos.shuffled(azar) + nuevos.shuffled(azar)).take(5)
+}
+
 @Composable
-private fun Carrusel(items: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Text(
-            "Recientes",
-            style = MaterialTheme.typography.titleLargeEmphasized,
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
-        )
+private fun Carrusel(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
+    val items = remember(lista) { elegirDelDia(lista) }
+    if (items.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
         val estado = rememberCarouselState { items.size }
+        LaunchedEffect(items) {
+            if (items.size > 1) {
+                while (true) {
+                    delay(4000)
+                    if (!estado.isScrollInProgress) {
+                        estado.animateScrollToItem((estado.currentItem + 1) % items.size)
+                    }
+                }
+            }
+        }
         HorizontalMultiBrowseCarousel(
             state = estado,
-            preferredItemWidth = 260.dp,
+            preferredItemWidth = 340.dp,
             itemSpacing = 8.dp,
-            modifier = Modifier.fillMaxWidth().height(240.dp)
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            // ocupa todo el ancho de la pantalla, casi pegado a los bordes
+            modifier = Modifier
+                .layout { medible, c ->
+                    val extra = 24.dp.roundToPx()
+                    val w = c.maxWidth + extra
+                    val p = medible.measure(c.copy(minWidth = w, maxWidth = w))
+                    layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+                }
+                .height(220.dp)
         ) { i ->
             val x = items[i]
             Box(
@@ -472,21 +545,6 @@ private fun Carrusel(items: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
                     .clickable { alTocar(x) }
             ) {
                 Miniatura(x, 640, false, Modifier.fillMaxSize())
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))
-                        )
-                        .padding(16.dp)
-                ) {
-                    Text(
-                        nombreMes(x.fecha),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
                 if (x.esVideo) InsigniaVideo(Modifier.align(Alignment.TopStart).padding(12.dp))
             }
         }
@@ -878,6 +936,7 @@ internal fun Visor(
     cerrar: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val horizontal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val alcance = rememberCoroutineScope()
     val inicial = remember { lista.indexOfFirst { it.id == item.id }.coerceAtLeast(0) }
     val pager = rememberPagerState(initialPage = inicial) { lista.size }
@@ -964,7 +1023,7 @@ internal fun Visor(
 
             // Arriba: atrás a la izquierda, rotación y menú a la derecha
             AnimatedVisibility(
-                visible = controles,
+                visible = controles && !horizontal,
                 modifier = Modifier.align(Alignment.TopCenter),
                 enter = fadeIn() + slideInVertically { -it },
                 exit = fadeOut() + slideOutVertically { -it }
@@ -1081,6 +1140,7 @@ internal fun Visor(
                             }
                         }
                     }
+                    if (!horizontal) {
                     Surface(
                         shape = RoundedCornerShape(36.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -1144,6 +1204,7 @@ internal fun Visor(
                                 Icon(painterResource(R.drawable.ic_borrar), contentDescription = "Eliminar")
                             }
                         }
+                    }
                     }
                 }
             }

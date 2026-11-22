@@ -18,7 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-private fun textoCantidad(n: Int) = if (n == 1) "1 elemento" else "$n elementos"
+internal fun textoCantidad(n: Int) = if (n == 1) "1 elemento" else "$n elementos"
 
 /** Sección Álbumes: lista de álbumes con portada de 4 miniaturas y, al entrar, su contenido. */
 @Composable

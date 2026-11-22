@@ -3,6 +3,7 @@ package com.kuzeai.galeriatelegram
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -134,8 +135,10 @@ fun Pantalla() {
     val estado by TelegramAuth.estado.collectAsState()
     val cargando by TelegramAuth.cargando.collectAsState()
     val error by TelegramAuth.error.collectAsState()
-    // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Ajustes
+    // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Favoritos; Ajustes se abre desde la Galería
     var pestana by rememberSaveable { mutableIntStateOf(0) }
+    var verAjustes by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = verAjustes) { verAjustes = false }
     var busqueda by rememberSaveable { mutableStateOf(false) }
     var elementos by remember { mutableStateOf<List<ItemGaleria>?>(null) }
     val cuadricula = rememberLazyGridState()
@@ -156,7 +159,7 @@ fun Pantalla() {
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
             if (estado is TelegramAuth.Estado.Listo) {
-                CapaPestana(pestana == 0) {
+                CapaPestana(!verAjustes && pestana == 0) {
                     Galeria(
                         modifier = Modifier.fillMaxSize(),
                         elementos = elementos,
@@ -164,16 +167,17 @@ fun Pantalla() {
                         cuadricula = cuadricula,
                         busqueda = busqueda,
                         alCerrarBusqueda = { busqueda = false },
+                        alAjustes = { busqueda = false; verAjustes = true },
                         favoritos = favoritos,
                         alFavorito = alFavorito,
                         albumes = albumes,
                         guardarAlbumes = guardarAlbumes
                     )
                 }
-                CapaPestana(pestana == 1) {
+                CapaPestana(!verAjustes && pestana == 1) {
                     Albumes(
                         modifier = Modifier.fillMaxSize(),
-                        activa = pestana == 1,
+                        activa = !verAjustes && pestana == 1,
                         elementos = elementos,
                         alCargar = { elementos = it },
                         favoritos = favoritos,
@@ -182,14 +186,25 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes
                     )
                 }
-                CapaPestana(pestana == 2) {
-                    Ajustes(Modifier.fillMaxSize())
+                CapaPestana(!verAjustes && pestana == 2) {
+                    PantallaFavoritos(
+                        modifier = Modifier.fillMaxSize(),
+                        elementos = elementos,
+                        alCargar = { elementos = it },
+                        favoritos = favoritos,
+                        alFavorito = alFavorito,
+                        albumes = albumes,
+                        guardarAlbumes = guardarAlbumes
+                    )
+                }
+                CapaPestana(verAjustes) {
+                    Ajustes(Modifier.fillMaxSize(), alVolver = { verAjustes = false })
                 }
                 BarraInferior(
-                    seleccion = pestana,
-                    mostrarBusqueda = pestana == 0,
+                    seleccion = if (verAjustes) -1 else pestana,
+                    mostrarBusqueda = pestana == 0 && !verAjustes,
                     busquedaActiva = busqueda,
-                    alElegir = { busqueda = false; pestana = it },
+                    alElegir = { busqueda = false; verAjustes = false; pestana = it },
                     alBuscar = { busqueda = !busqueda },
                     modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f)
                 )

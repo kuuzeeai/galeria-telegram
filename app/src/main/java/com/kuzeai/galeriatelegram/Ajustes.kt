@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
@@ -34,12 +35,20 @@ import androidx.compose.ui.unit.dp
 
 /** Pantalla de Ajustes: aquí vive lo que antes estaba en la pantalla de inicio. */
 @Composable
-fun Ajustes(modifier: Modifier = Modifier) {
+fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
             title = { Text("Ajustes", style = MaterialTheme.typography.headlineLargeEmphasized) },
             subtitle = { Text("Conectado a Telegram") },
+            navigationIcon = {
+                FilledTonalIconButton(
+                    onClick = alVolver,
+                    modifier = Modifier.padding(start = 8.dp).size(52.dp)
+                ) {
+                    Icon(painterResource(R.drawable.ic_atras), contentDescription = "Atrás")
+                }
+            },
             scrollBehavior = scroll
         )
         Column(
