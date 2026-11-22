@@ -38,36 +38,87 @@ object Etiquetado {
 
     private val etiquetador by lazy {
         ImageLabeling.getClient(
-            ImageLabelerOptions.Builder().setConfidenceThreshold(0.6f).build()
+            ImageLabelerOptions.Builder().setConfidenceThreshold(0.45f).build()
         )
     }
 
+    // Traducción y palabras amplias (categorías) para cada etiqueta de ML Kit.
     private val ES = mapOf(
-        "sky" to "cielo paisaje", "cloud" to "nube cielo paisaje", "mountain" to "montaña paisaje",
-        "sea" to "mar océano paisaje", "ocean" to "mar océano paisaje", "beach" to "playa arena paisaje",
-        "water" to "agua", "lake" to "lago paisaje", "river" to "río paisaje", "forest" to "bosque paisaje",
-        "tree" to "árbol paisaje", "plant" to "planta", "flower" to "flor", "grass" to "pasto césped paisaje",
-        "sunset" to "atardecer puesta de sol paisaje", "sunrise" to "amanecer paisaje", "snow" to "nieve paisaje",
-        "rock" to "roca piedra", "landscape" to "paisaje", "nature" to "naturaleza paisaje", "sand" to "arena",
-        "building" to "edificio", "tower" to "torre", "bridge" to "puente", "road" to "carretera calle",
-        "street" to "calle", "city" to "ciudad", "house" to "casa", "room" to "cuarto habitación",
-        "car" to "carro coche auto", "vehicle" to "vehículo", "bicycle" to "bicicleta", "motorcycle" to "moto",
-        "bus" to "autobús", "train" to "tren", "airplane" to "avión", "boat" to "barco bote",
-        "dog" to "perro", "cat" to "gato", "bird" to "pájaro ave", "horse" to "caballo", "fish" to "pez pescado",
-        "insect" to "insecto", "butterfly" to "mariposa", "animal" to "animal",
-        "food" to "comida", "cake" to "pastel torta", "pizza" to "pizza", "fruit" to "fruta",
-        "vegetable" to "verdura", "drink" to "bebida", "coffee" to "café", "dish" to "plato comida",
-        "person" to "persona", "people" to "gente personas", "smile" to "sonrisa", "face" to "cara rostro",
-        "hair" to "cabello pelo", "hat" to "sombrero gorra", "glasses" to "lentes gafas",
-        "dress" to "vestido", "shoe" to "zapato", "baby" to "bebé", "child" to "niño",
-        "fun" to "diversión", "party" to "fiesta", "event" to "evento", "sports" to "deporte",
-        "ball" to "pelota balón", "guitar" to "guitarra", "toy" to "juguete",
-        "cartoon" to "dibujo animado caricatura anime", "art" to "arte", "drawing" to "dibujo",
-        "illustration" to "ilustración dibujo", "text" to "texto", "font" to "texto letra",
-        "pattern" to "patrón", "furniture" to "mueble", "table" to "mesa", "bed" to "cama",
-        "sofa" to "sofá", "screenshot" to "captura de pantalla", "sunglasses" to "lentes de sol",
-        "night" to "noche", "fireworks" to "fuegos artificiales", "wedding" to "boda",
-        "tattoo" to "tatuaje", "cloth" to "ropa", "clothing" to "ropa"
+        // naturaleza y paisajes
+        "sky" to "cielo paisaje naturaleza", "cloud" to "nube cielo paisaje naturaleza",
+        "mountain" to "montaña paisaje naturaleza", "himalayan" to "montaña paisaje naturaleza",
+        "iceberg" to "hielo iceberg paisaje naturaleza", "cliff" to "acantilado paisaje naturaleza",
+        "sea" to "mar océano agua paisaje naturaleza", "ocean" to "mar océano agua paisaje naturaleza",
+        "beach" to "playa arena mar paisaje naturaleza", "water" to "agua", "lake" to "lago agua paisaje naturaleza",
+        "river" to "río agua paisaje naturaleza", "forest" to "bosque árboles paisaje naturaleza",
+        "tree" to "árbol paisaje naturaleza", "plant" to "planta naturaleza", "flower" to "flor flores planta naturaleza",
+        "petal" to "pétalo flor naturaleza", "twig" to "rama naturaleza", "grass" to "pasto césped paisaje naturaleza",
+        "sunset" to "atardecer puesta de sol cielo paisaje naturaleza", "sunrise" to "amanecer cielo paisaje naturaleza",
+        "snow" to "nieve paisaje naturaleza", "rock" to "roca piedra naturaleza", "reef" to "arrecife mar paisaje naturaleza",
+        "cave" to "cueva naturaleza", "caving" to "cueva naturaleza", "aurora" to "aurora boreal cielo paisaje naturaleza",
+        "comet" to "cometa cielo", "park" to "parque paisaje naturaleza", "landscape" to "paisaje naturaleza",
+        "nature" to "naturaleza paisaje", "night" to "noche", "underwater" to "bajo el agua mar",
+        "pier" to "muelle mar paisaje", "dam" to "presa agua paisaje", "bonfire" to "fogata fuego",
+        "camping" to "acampar campamento naturaleza", "safari" to "safari animales naturaleza",
+        // ciudad y lugares
+        "building" to "edificio ciudad", "tower" to "torre ciudad", "bridge" to "puente ciudad",
+        "cathedral" to "catedral iglesia ciudad", "temple" to "templo", "castle" to "castillo",
+        "statue" to "estatua", "stadium" to "estadio deporte", "road" to "carretera calle ciudad",
+        "street" to "calle ciudad", "city" to "ciudad", "house" to "casa", "kitchen" to "cocina casa",
+        "bathroom" to "baño casa", "room" to "cuarto habitación", "stairs" to "escaleras", "factory" to "fábrica",
+        "construction" to "construcción", "infrastructure" to "infraestructura ciudad", "playground" to "parque infantil",
+        "aquarium" to "acuario", "circus" to "circo", "casino" to "casino", "nightclub" to "discoteca fiesta noche",
+        "bar" to "bar", "brick" to "ladrillo", "ferris wheel" to "rueda de la fortuna",
+        // animales
+        "dog" to "perro mascota animal", "cat" to "gato mascota animal", "bird" to "pájaro ave animal",
+        "horse" to "caballo animal", "fish" to "pez pescado animal", "bear" to "oso animal",
+        "bull" to "toro animal", "butterfly" to "mariposa insecto animal", "insect" to "insecto animal",
+        "larva" to "larva insecto animal", "gerbil" to "jerbo roedor animal mascota",
+        "shetland sheepdog" to "perro pastor mascota animal", "fur" to "pelaje animal", "animal" to "animal",
+        "pet" to "mascota animal", "bullfighting" to "toros corrida",
+        // comida
+        "food" to "comida", "cake" to "pastel torta comida", "pizza" to "pizza comida",
+        "fruit" to "fruta comida", "vegetable" to "verdura comida", "drink" to "bebida",
+        "coffee" to "café bebida", "dish" to "plato comida", "cheeseburger" to "hamburguesa comida",
+        "hot dog" to "hot dog comida", "fast food" to "comida rápida comida", "bento" to "bento comida",
+        "eating" to "comiendo comida", "picnic" to "picnic comida", "cookware and bakeware" to "utensilios cocina",
+        // personas
+        "person" to "persona gente", "people" to "gente personas", "crowd" to "multitud gente personas",
+        "team" to "equipo gente personas", "community" to "comunidad gente personas", "selfie" to "selfie persona",
+        "smile" to "sonrisa persona", "laugh" to "risa persona", "beard" to "barba persona", "face" to "cara rostro persona",
+        "hair" to "cabello pelo persona", "model" to "modelo persona", "groom" to "novio boda persona",
+        "wedding" to "boda", "graduation" to "graduación", "prom" to "baile fiesta", "clown" to "payaso",
+        "sitting" to "sentado persona", "interaction" to "interacción personas", "toe" to "dedo del pie",
+        // ropa y accesorios
+        "dress" to "vestido ropa", "shorts" to "short ropa", "tights" to "medias ropa", "swimwear" to "traje de baño ropa",
+        "wetsuit" to "traje de neopreno", "tie" to "corbata ropa", "sunglasses" to "lentes de sol gafas",
+        "glasses" to "lentes gafas", "hat" to "sombrero gorra", "mortarboard" to "birrete graduación",
+        "necklace" to "collar joyas", "bracelet" to "pulsera joyas", "textile" to "tela", "needlework" to "costura tela",
+        "clothing" to "ropa", "shoe" to "zapato ropa",
+        // vehículos
+        "car" to "carro coche auto vehículo", "vehicle" to "vehículo", "bicycle" to "bicicleta vehículo",
+        "bus" to "autobús vehículo", "boat" to "barco bote vehículo", "brig" to "barco velero vehículo",
+        "shipwreck" to "naufragio barco", "airplane" to "avión vehículo", "airliner" to "avión vehículo",
+        "tractor" to "tractor vehículo", "sled" to "trineo", "windshield" to "parabrisas carro", "racing" to "carreras",
+        // deporte y actividades
+        "sports" to "deporte", "soccer" to "fútbol deporte", "badminton" to "bádminton deporte",
+        "surfboard" to "tabla de surf deporte", "surfing" to "surf deporte", "windsurfing" to "windsurf deporte",
+        "rafting" to "rafting deporte", "cycling" to "ciclismo deporte", "marathon" to "maratón deporte",
+        "competition" to "competencia deporte", "track" to "pista deporte", "dancing" to "baile",
+        "concert" to "concierto música", "piano" to "piano música", "guitar" to "guitarra música",
+        "event" to "evento", "leisure" to "ocio", "fun" to "diversión", "party" to "fiesta",
+        "balloon" to "globo fiesta", "wreath" to "corona", "toy" to "juguete",
+        // dibujos, arte y otros
+        "comics" to "anime manga cómic dibujo caricatura animado", "cartoon" to "anime dibujo animado caricatura",
+        "art" to "arte", "drawing" to "dibujo", "illustration" to "ilustración dibujo",
+        "watercolor paint" to "acuarela pintura arte dibujo", "poster" to "póster", "monochrome" to "blanco y negro",
+        "porcelain" to "porcelana", "text" to "texto", "font" to "texto letra", "pattern" to "patrón",
+        "furniture" to "mueble", "table" to "mesa", "bed" to "cama", "sofa" to "sofá", "chair" to "silla",
+        "bench" to "banca", "cushion" to "cojín", "sink" to "lavabo", "cabinetry" to "gabinete mueble",
+        "computer" to "computadora", "receipt" to "recibo", "placemat" to "mantel individual",
+        "subwoofer" to "bocina parlante", "product" to "producto", "net" to "red",
+        "wheelbarrow" to "carretilla", "roller" to "rodillo", "boxer" to "boxeador", "tattoo" to "tatuaje",
+        "fireworks" to "fuegos artificiales", "steaming" to "vapor"
     )
 
     private fun normalizar(s: String): String =
@@ -83,7 +134,7 @@ object Etiquetado {
         indice[id] = normalizar(palabras.toString())
     }
 
-    private fun archivo(ctx: Context) = File(ctx.filesDir, "etiquetas.txt")
+    private fun archivo(ctx: Context) = File(ctx.filesDir, "etiquetas2.txt")
 
     private fun cargar(ctx: Context) {
         if (etiquetas.isNotEmpty()) return
@@ -101,7 +152,10 @@ object Etiquetado {
         val palabras = normalizar(consulta.trim()).split(' ').filter { it.isNotEmpty() }
         if (palabras.isEmpty()) return true
         val texto = indice[id] ?: return false
-        return palabras.all { texto.contains(it) }
+        return palabras.all { p ->
+            // también acepta plurales: "flores" encuentra "flor", "perros" encuentra "perro"
+            texto.contains(p) || (p.length > 3 && texto.contains(p.removeSuffix("es").removeSuffix("s")))
+        }
     }
 
     private suspend fun analizar(b: Bitmap): String? = suspendCancellableCoroutine<String?> { cont ->
