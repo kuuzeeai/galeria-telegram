@@ -126,6 +126,7 @@ object Subidor {
             val existe = c.getChat(chatId = guardado)
             if (existe is TdlResult.Success) return guardado
         }
+        buscarCanalExistente(ctx, c)?.let { return it }
         val r = c.createNewSupergroupChat(
             title = "Mi Galería",
             isForum = false,

@@ -335,8 +335,7 @@ fun Galeria(
     LaunchedEffect(Unit) {
         if (elementos == null) {
             val c = TelegramAuth.cliente
-            val canal = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
-                .getLong("canal_id", 0L)
+            val canal = if (c != null) buscarCanalExistente(ctx, c) ?: 0L else 0L
             alCargar(if (c != null && canal != 0L) cargarItems(canal, c) else emptyList())
         }
     }
