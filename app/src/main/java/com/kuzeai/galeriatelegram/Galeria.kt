@@ -122,10 +122,15 @@ object Miniaturas {
     private val cacheGrandes = object : LruCache<Int, Bitmap>(40 * 1024 * 1024) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
     }
+    private val cacheNitidas = object : LruCache<Int, Bitmap>(32 * 1024 * 1024) {
+        override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
+    }
     private val cacheMinis = LruCache<Long, ImageBitmap>(3000)
     private val limite = Semaphore(3)
 
-    fun vaciar() { cache.evictAll(); cacheGrandes.evictAll(); cacheMinis.evictAll() }
+    fun vaciar() { cache.evictAll(); cacheGrandes.evictAll(); cacheNitidas.evictAll(); cacheMinis.evictAll() }
+
+    fun nitidaGuardada(fileId: Int): Bitmap? = cacheNitidas.get(fileId)
 
     fun grandeGuardada(fileId: Int): Bitmap? = cacheGrandes.get(fileId)
 
@@ -163,6 +168,23 @@ object Miniaturas {
         val ruta = rutaArchivo(c, fileId) ?: return null
         val b = limite.withPermit { withContext(Dispatchers.IO) { decodificar(ruta, lado) } }
         if (b != null) cacheGrandes.put(fileId, b)
+        return b
+    }
+
+    /** Foto original reducida a ~900 px por el lado largo, para los cuadros grandes del mosaico. */
+    suspend fun nitida(c: TdlClient, fileId: Int, maxLado: Int): Bitmap? {
+        cacheNitidas.get(fileId)?.let { return it }
+        val ruta = rutaArchivo(c, fileId) ?: return null
+        val b = limite.withPermit {
+            withContext(Dispatchers.IO) {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(ruta, o)
+                var sm = 1
+                while (maxOf(o.outWidth, o.outHeight) / (sm * 2) >= maxLado) sm *= 2
+                BitmapFactory.decodeFile(ruta, BitmapFactory.Options().apply { inSampleSize = sm })
+            }
+        }
+        if (b != null) cacheNitidas.put(fileId, b)
         return b
     }
 
@@ -740,13 +762,16 @@ private fun InsigniaVideo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier) {
+internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier, nitida: Boolean = false) {
     val fid = item.miniId ?: if (!item.esVideo) item.archivoId else null
     var mini by remember(item.id) { mutableStateOf(Miniaturas.miniGuardada(item.id)) }
     var img by remember(item.id) {
         mutableStateOf(
             if (guardar && fid != null) Miniaturas.cacheado(fid)?.asImageBitmap() else null
         )
+    }
+    var hd by remember(item.id) {
+        mutableStateOf(if (nitida && !item.esVideo) Miniaturas.nitidaGuardada(item.archivoId)?.asImageBitmap() else null)
     }
     LaunchedEffect(item.id) {
         val datos = item.mini
@@ -757,10 +782,17 @@ internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier:
             val c = TelegramAuth.cliente
             if (c != null && fid != null) img = Miniaturas.bitmap(c, fid, lado, guardar)?.asImageBitmap()
         }
+        // cuadros grandes: tras una pausa (para no cargar mientras se desliza rápido) se pasa a la foto nítida
+        if (nitida && !item.esVideo && hd == null) {
+            delay(250)
+            val c = TelegramAuth.cliente
+            if (c != null) hd = Miniaturas.nitida(c, item.archivoId, 900)?.asImageBitmap()
+        }
     }
     Box(modifier) {
         mini?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        hd?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
 
@@ -812,7 +844,7 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, lado
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(interactionSource = fuente, indication = null, onClick = alTocar)
     ) {
-        Miniatura(item, lado, true, Modifier.fillMaxSize())
+        Miniatura(item, lado, true, Modifier.fillMaxSize(), nitida = lado >= 480)
         if (item.esVideo) {
             InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
@@ -953,6 +985,7 @@ private fun PaginaVisor(
     var chica by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var ruta by remember(item.id) { mutableStateOf<String?>(null) }
     var fallo by remember(item.id) { mutableStateOf(false) }
+    var listo by remember(item.id) { mutableStateOf(false) }
     var avance by remember(item.id) { mutableFloatStateOf(-1f) }
     var escala by remember(item.id) { mutableFloatStateOf(1f) }
     var desp by remember(item.id) { mutableStateOf(Offset.Zero) }
@@ -986,8 +1019,8 @@ private fun PaginaVisor(
             if (c == null) { fallo = true; return@LaunchedEffect }
             delay(200)
             registrar(item.archivoId)
-            val r = bajarArchivo(c, item.archivoId) { avance = it }
-            if (r == null) fallo = true else ruta = r
+            val url = ServidorVideo.url(item.archivoId, mimeDe(item))
+            if (url == null) fallo = true else ruta = url
         }
     }
     LaunchedEffect(escala, activa) { if (activa) alZoom(escala > 1.01f) }
@@ -1015,9 +1048,10 @@ private fun PaginaVisor(
                         modifier = Modifier.fillMaxSize(),
                         factory = { x ->
                             VideoView(x).apply {
-                                setVideoPath(r)
+                                setVideoURI(android.net.Uri.parse(r))
                                 setOnPreparedListener { mp ->
                                     fijarMotor(mp)
+                                    listo = true
                                     start()
                                 }
                                 setOnCompletionListener { alCompletar() }
@@ -1075,7 +1109,7 @@ private fun PaginaVisor(
 
         if (fallo) {
             Text("No se pudo abrir", color = Color.White, modifier = Modifier.align(Alignment.Center))
-        } else if ((item.esVideo && activa && ruta == null) || (!item.esVideo && grande == null)) {
+        } else if ((item.esVideo && activa && (ruta == null || !listo)) || (!item.esVideo && grande == null)) {
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
