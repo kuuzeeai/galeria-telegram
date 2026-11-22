@@ -466,32 +466,48 @@ fun Galeria(
     }
 }
 
-private enum class TipoBloque { TRES, GRANDE_IZQ, GRANDE_DER, ANCHO }
+private enum class TipoBloque { TRES, GRANDE_IZQ, GRANDE_DER, ANCHO, DOS, ALTA_IZQ, ALTA_DER }
 
-private class BloqueFotos(val tipo: TipoBloque, val items: List<ItemGaleria>)
+private class BloqueFotos(val tipo: TipoBloque, val items: List<ItemGaleria>, val aspecto: Float = 1.4f)
 
-/** Mezcla bloques como Google Fotos: tres cuadros, uno grande + dos chicos, o uno ancho. Siempre igual para las mismas fotos. */
+/** Mezcla bloques como Google Fotos. El resultado es siempre el mismo para las mismas fotos. */
 private fun armarBloques(items: List<ItemGaleria>): List<BloqueFotos> {
     val out = ArrayList<BloqueFotos>()
     var i = 0
     var anteriorGrande = true
     while (i < items.size) {
         val resto = items.size - i
-        val h = (((items[i].id * 2654435761L) ushr 11) % 10).toInt()
-        val tipo = when {
-            resto < 3 || anteriorGrande -> TipoBloque.TRES
-            h < 2 -> TipoBloque.GRANDE_IZQ
-            h < 4 -> TipoBloque.GRANDE_DER
-            h == 4 -> TipoBloque.ANCHO
-            else -> TipoBloque.TRES
+        // los ids de Telegram son multiplos de 2^20: se descartan esos bits antes de mezclar
+        val azar = kotlin.random.Random(((items[i].id ushr 20) * 7919L) + 13L)
+        val r = azar.nextInt(100)
+        var tipo = when {
+            anteriorGrande -> if (r < 25) TipoBloque.DOS else TipoBloque.TRES
+            r < 22 -> TipoBloque.TRES
+            r < 36 -> TipoBloque.GRANDE_IZQ
+            r < 50 -> TipoBloque.GRANDE_DER
+            r < 62 -> TipoBloque.ANCHO
+            r < 74 -> TipoBloque.DOS
+            r < 87 -> TipoBloque.ALTA_IZQ
+            else -> TipoBloque.ALTA_DER
         }
+        val necesita = when (tipo) {
+            TipoBloque.ANCHO -> 1
+            TipoBloque.DOS -> 2
+            TipoBloque.TRES -> 1
+            TipoBloque.GRANDE_IZQ, TipoBloque.GRANDE_DER -> 3
+            else -> 5
+        }
+        if (resto < necesita) tipo = if (resto >= 2) TipoBloque.DOS else TipoBloque.TRES
         val n = when (tipo) {
             TipoBloque.ANCHO -> 1
+            TipoBloque.DOS -> 2
             TipoBloque.TRES -> minOf(3, resto)
-            else -> 3
+            TipoBloque.GRANDE_IZQ, TipoBloque.GRANDE_DER -> 3
+            else -> 5
         }
-        out.add(BloqueFotos(tipo, items.subList(i, i + n)))
-        anteriorGrande = tipo != TipoBloque.TRES
+        val aspecto = listOf(1.0f, 1.4f, 1.8f)[azar.nextInt(3)]
+        out.add(BloqueFotos(tipo, items.subList(i, i + n), aspecto))
+        anteriorGrande = tipo != TipoBloque.TRES && tipo != TipoBloque.DOS
         i += n
     }
     return out
@@ -515,10 +531,18 @@ private fun BloqueUI(
             }
             repeat(3 - fotos.size) { Spacer(Modifier.weight(1f)) }
         }
+        TipoBloque.DOS -> Row(
+            modifier.fillMaxWidth().aspectRatio(2f),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            fotos.forEach { x ->
+                Celda(x, x.id in favoritos, Modifier.weight(1f).fillMaxHeight(), 480) { alTocar(x) }
+            }
+        }
         TipoBloque.ANCHO -> Celda(
-            fotos[0], fotos[0].id in favoritos, modifier.fillMaxWidth().aspectRatio(1.4f), 640
+            fotos[0], fotos[0].id in favoritos, modifier.fillMaxWidth().aspectRatio(b.aspecto), 640
         ) { alTocar(fotos[0]) }
-        else -> {
+        TipoBloque.GRANDE_IZQ, TipoBloque.GRANDE_DER -> {
             val grandeIzq = b.tipo == TipoBloque.GRANDE_IZQ
             Row(
                 modifier.fillMaxWidth().aspectRatio(1.5f),
@@ -527,6 +551,37 @@ private fun BloqueUI(
                 if (!grandeIzq) ColumnaChicas(fotos[1], fotos[2], favoritos, Modifier.weight(1f).fillMaxHeight(), alTocar)
                 Celda(fotos[0], fotos[0].id in favoritos, Modifier.weight(2f).fillMaxHeight(), 640) { alTocar(fotos[0]) }
                 if (grandeIzq) ColumnaChicas(fotos[1], fotos[2], favoritos, Modifier.weight(1f).fillMaxHeight(), alTocar)
+            }
+        }
+        TipoBloque.ALTA_IZQ, TipoBloque.ALTA_DER -> {
+            val altaIzq = b.tipo == TipoBloque.ALTA_IZQ
+            Row(
+                modifier.fillMaxWidth().aspectRatio(1.5f),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (!altaIzq) CuatroChicas(fotos, favoritos, Modifier.weight(2f).fillMaxHeight(), alTocar)
+                Celda(fotos[0], fotos[0].id in favoritos, Modifier.weight(1f).fillMaxHeight(), 640) { alTocar(fotos[0]) }
+                if (altaIzq) CuatroChicas(fotos, favoritos, Modifier.weight(2f).fillMaxHeight(), alTocar)
+            }
+        }
+    }
+}
+
+/** Cuatro cuadros chicos (fotos 1 a 4) en dos filas de dos. */
+@Composable
+private fun CuatroChicas(
+    fotos: List<ItemGaleria>,
+    favoritos: Set<Long>,
+    modifier: Modifier,
+    alTocar: (ItemGaleria) -> Unit
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (f in 0..1) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (c in 0..1) {
+                    val x = fotos[1 + f * 2 + c]
+                    Celda(x, x.id in favoritos, Modifier.weight(1f).fillMaxHeight(), 320) { alTocar(x) }
+                }
             }
         }
     }
