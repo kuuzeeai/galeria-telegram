@@ -153,12 +153,13 @@ fun Pantalla() {
                             onEnviar = { TelegramAuth.enviarPassword(it) }
                         )
                         is TelegramAuth.Estado.Listo -> {
+                            PanelSubida()
                             Text(
                                 "¡Conectado a Telegram!",
                                 style = MaterialTheme.typography.headlineMedium
                             )
                             Text(
-                                "Siguiente etapa: subir tus fotos y videos.",
+                                "Tus archivos se guardan en tu canal privado.",
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }

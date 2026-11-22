@@ -28,12 +28,15 @@ object TelegramAuth {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var client: TdlClient? = null
+    val cliente: TdlClient? get() = client
 
     fun iniciar(context: Context) {
         if (client != null) return
         val appContext = context.applicationContext
         val nuevo = TdlClient.create()
         client = nuevo
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { nuevo.messageSendSucceededUpdates.collect { Subidor.resultados[it.oldMessageId] = "" } }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { nuevo.messageSendFailedUpdates.collect { Subidor.resultados[it.oldMessageId] = "Error ${it.error.code}: ${it.error.message}" } }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             nuevo.authorizationStateUpdates.collect { update ->
                 scope.launch { manejar(appContext, nuevo, update.authorizationState) }
