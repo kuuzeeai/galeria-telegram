@@ -317,7 +317,13 @@ fun Galeria(
     var texto by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
     val foco = remember { FocusRequester() }
+    // Solo se observan mientras se busca, para no recomponer toda la galería al etiquetar
+    val verEtiq = if (texto.isNotBlank()) Etiquetas.version.collectAsState().value else 0
+    val prog = if (busqueda) Etiquetas.progreso.collectAsState().value else null
 
+    LaunchedEffect(elementos) {
+        if (elementos != null) Etiquetas.analizar(ctx, elementos)
+    }
     LaunchedEffect(Unit) {
         if (elementos == null) {
             val c = TelegramAuth.cliente
@@ -337,10 +343,11 @@ fun Galeria(
                 .background(MaterialTheme.colorScheme.surface)
         )
         AnimatedVisibility(visible = busqueda, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
+            Column {
             TextField(
                 value = texto,
                 onValueChange = { texto = it },
-                placeholder = { Text("Buscar en tu galería") },
+                placeholder = { Text("Buscar: gato, paisaje, comida…") },
                 singleLine = true,
                 shape = CircleShape,
                 leadingIcon = { Icon(painterResource(R.drawable.ic_buscar), contentDescription = null) },
@@ -358,6 +365,15 @@ fun Galeria(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                     .focusRequester(foco)
             )
+            prog?.let {
+                Text(
+                    "Analizando tus fotos para buscar… ${it.first} de ${it.second}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
+                )
+            }
+            }
         }
         Box(Modifier.fillMaxSize()) {
             val cabecera: @Composable () -> Unit = {
@@ -376,10 +392,11 @@ fun Galeria(
                     }
                 }
             } else {
-                val visibles = remember(elementos, texto, filtro) {
+                val visibles = remember(elementos, texto, filtro, verEtiq) {
+                    val porEtiqueta = Etiquetas.filtro(texto)
                     elementos.filter {
                         (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo)) &&
-                            (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true))
+                            (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true) || porEtiqueta(it.id))
                     }
                 }
                 if (visibles.isEmpty()) {
