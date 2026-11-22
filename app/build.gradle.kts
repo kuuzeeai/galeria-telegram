@@ -38,3 +38,22 @@ dependencies {
     implementation("dev.g000sha256:tdl-coroutines:18.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
+
+android {
+    val ruta = System.getenv("KEYSTORE_PATH")
+    if (ruta != null) {
+        signingConfigs {
+            create("fijo") {
+                storeFile = file(ruta)
+                storePassword = System.getenv("KEYSTORE_PASS")
+                keyAlias = "galeria"
+                keyPassword = System.getenv("KEYSTORE_PASS")
+            }
+        }
+        buildTypes {
+            getByName("debug") {
+                signingConfig = signingConfigs.getByName("fijo")
+            }
+        }
+    }
+}

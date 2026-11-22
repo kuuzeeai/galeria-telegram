@@ -14,6 +14,8 @@ jobs:
           java-version: 17
       - name: Aceptar licencias de Android
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+      - name: Preparar llave de firma
+        run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > $RUNNER_TEMP/galeria.jks
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.4.1
@@ -21,6 +23,8 @@ jobs:
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          KEYSTORE_PATH: ${{ runner.temp }}/galeria.jks
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
