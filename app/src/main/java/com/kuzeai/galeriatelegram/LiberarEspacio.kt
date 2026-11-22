@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +76,7 @@ object Liberar {
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PanelLiberar() {
     val ctx = LocalContext.current
@@ -107,7 +109,8 @@ fun PanelLiberar() {
                 }
             },
             enabled = !buscando,
-            modifier = Modifier.fillMaxWidth()
+            shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+            modifier = Modifier.fillMaxWidth().height(androidx.compose.material3.ButtonDefaults.MediumContainerHeight)
         ) { Text(if (buscando) "Buscando…" else "Liberar espacio") }
         Text(
             mensaje ?: "Borra del celular solo lo que Telegram ya confirmó. Android te pedirá permiso.",

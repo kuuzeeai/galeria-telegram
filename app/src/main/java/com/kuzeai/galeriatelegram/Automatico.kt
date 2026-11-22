@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -116,6 +119,7 @@ class TrabajoSubida(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PanelAutomatico() {
     val ctx = LocalContext.current
@@ -129,7 +133,13 @@ fun PanelAutomatico() {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f)
             )
-            Switch(checked = auto, onCheckedChange = { auto = it; Automatico.activar(ctx, it) })
+            Switch(
+                checked = auto,
+                onCheckedChange = { auto = it; Automatico.activar(ctx, it) },
+                thumbContent = if (auto) {
+                    { androidx.compose.material3.Icon(painterResource(R.drawable.ic_check), null, Modifier.size(SwitchDefaults.IconSize)) }
+                } else null
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -137,7 +147,13 @@ fun PanelAutomatico() {
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f)
             )
-            Switch(checked = wifi, onCheckedChange = { wifi = it; Automatico.fijarWifi(ctx, it) })
+            Switch(
+                checked = wifi,
+                onCheckedChange = { wifi = it; Automatico.fijarWifi(ctx, it) },
+                thumbContent = if (wifi) {
+                    { androidx.compose.material3.Icon(painterResource(R.drawable.ic_check), null, Modifier.size(SwitchDefaults.IconSize)) }
+                } else null
+            )
         }
         Text(
             "Detecta fotos y videos nuevos y los sube solo, sin abrir la app. En automático se suben archivos de hasta 100 MB; los más grandes, con «Subir todo».",

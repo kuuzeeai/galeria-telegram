@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -39,6 +38,7 @@ private fun tienePermiso(ctx: Context): Boolean =
         ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED
     }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PanelSubida() {
     val ctx = LocalContext.current
@@ -56,11 +56,12 @@ fun PanelSubida() {
             )
             Button(
                 onClick = { pedir.launch(permisosAPedir()) },
-                modifier = Modifier.fillMaxWidth().height(56.dp)
+                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth().height(androidx.compose.material3.ButtonDefaults.MediumContainerHeight)
             ) { Text("Dar permiso") }
         } else {
             if (p.total > 0) {
-                LinearProgressIndicator(
+                androidx.compose.material3.LinearWavyProgressIndicator(
                     progress = { p.subidos.toFloat() / p.total },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -81,7 +82,8 @@ fun PanelSubida() {
                 onClick = {
                     if (p.corriendo) ServicioSubida.parar(ctx) else ServicioSubida.arrancar(ctx)
                 },
-                modifier = Modifier.fillMaxWidth().height(56.dp)
+                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth().height(androidx.compose.material3.ButtonDefaults.MediumContainerHeight)
             ) { Text(if (p.corriendo) "Pausar" else "Subir todo") }
         }
     }

@@ -6,7 +6,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +37,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -40,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,43 +105,84 @@ private fun subtitulo(e: TelegramAuth.Estado): String = when (e) {
     is TelegramAuth.Estado.NoSoportado -> "Paso no soportado"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Pantalla() {
     val estado by TelegramAuth.estado.collectAsState()
     val cargando by TelegramAuth.cargando.collectAsState()
     val error by TelegramAuth.error.collectAsState()
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val pestana = remember { mutableIntStateOf(0) }
+    // 0 = Galería (pantalla principal), 1 = Ajustes
+    var pestana by rememberSaveable { mutableIntStateOf(0) }
+    var busqueda by rememberSaveable { mutableStateOf(false) }
+    var elementos by remember { mutableStateOf<List<ItemGaleria>?>(null) }
+    val cuadricula = rememberLazyGridState()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        bottomBar = {
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { _ ->
+        Box(Modifier.fillMaxSize()) {
             if (estado is TelegramAuth.Estado.Listo) {
-                BarraInferior(pestana.intValue) { pestana.intValue = it }
+                if (pestana == 0) {
+                    Galeria(
+                        modifier = Modifier.fillMaxSize(),
+                        elementos = elementos,
+                        alCargar = { elementos = it },
+                        cuadricula = cuadricula,
+                        busqueda = busqueda,
+                        alCerrarBusqueda = { busqueda = false },
+                        alAjustes = { busqueda = false; pestana = 1 }
+                    )
+                } else {
+                    Ajustes(Modifier.fillMaxSize())
+                }
+                BarraInferior(
+                    seleccion = pestana,
+                    mostrarBusqueda = pestana == 0,
+                    busquedaActiva = busqueda,
+                    alElegir = { busqueda = false; pestana = it },
+                    alBuscar = { busqueda = !busqueda },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            } else {
+                PantallaAcceso(estado, cargando, error)
             }
-        },
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("Galería Telegram") },
-                subtitle = { Text(subtitulo(estado)) },
-                scrollBehavior = scroll
-            )
         }
-    ) { padding ->
-        if (estado is TelegramAuth.Estado.Listo && pestana.intValue == 1) {
-            Galeria(Modifier.padding(padding))
-        } else
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PantallaAcceso(estado: TelegramAuth.Estado, cargando: Boolean, error: String?) {
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Column(Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
+        LargeFlexibleTopAppBar(
+            title = { Text("Galería Telegram", style = MaterialTheme.typography.headlineLargeEmphasized) },
+            subtitle = { Text(subtitulo(estado)) },
+            scrollBehavior = scroll
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(20.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Box(
+                Modifier.size(104.dp).background(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialShapes.Cookie12Sided.toShape()
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_enviar), null,
+                    Modifier.size(48.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = RoundedCornerShape(32.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -172,22 +222,9 @@ fun Pantalla() {
                             cargando = cargando,
                             onEnviar = { TelegramAuth.enviarPassword(it) }
                         )
-                        is TelegramAuth.Estado.Listo -> {
-                            PanelSubida()
-                            PanelAutomatico()
-                            BotonLimpiar()
-                            PanelLiberar()
-                            Text(
-                                "¡Conectado a Telegram!",
-                                style = MaterialTheme.typography.headlineMedium
-                            )
-                            Text(
-                                "Tus archivos se guardan en tu canal privado.",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
+                        is TelegramAuth.Estado.Listo -> {}
                         is TelegramAuth.Estado.NoSoportado -> Text(
-                            "Paso no soportado todavía: " + (estado as TelegramAuth.Estado.NoSoportado).nombre,
+                            "Paso no soportado todavía: " + estado.nombre,
                             style = MaterialTheme.typography.bodyLarge
                         )
                     }
@@ -204,6 +241,7 @@ fun Pantalla() {
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Conectando() {
     Column(
@@ -211,11 +249,12 @@ fun Conectando() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        CircularProgressIndicator()
+        androidx.compose.material3.LoadingIndicator()
         Text("Conectando con Telegram…", style = MaterialTheme.typography.titleMedium)
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Formulario(
     titulo: String,
@@ -228,14 +267,14 @@ fun Formulario(
     onEnviar: (String) -> Unit
 ) {
     var texto by remember { mutableStateOf("") }
-    Text(titulo, style = MaterialTheme.typography.headlineMedium)
+    Text(titulo, style = MaterialTheme.typography.headlineMediumEmphasized)
     Text(ayuda, style = MaterialTheme.typography.bodyLarge)
     OutlinedTextField(
         value = texto,
         onValueChange = { texto = it },
         label = { Text(etiqueta) },
         singleLine = true,
-        shape = RoundedCornerShape(28.dp),
+        shape = androidx.compose.foundation.shape.CircleShape,
         keyboardOptions = KeyboardOptions(keyboardType = teclado),
         visualTransformation = if (secreto) PasswordVisualTransformation() else VisualTransformation.None,
         modifier = Modifier.fillMaxWidth()
@@ -243,10 +282,10 @@ fun Formulario(
     Button(
         onClick = { onEnviar(texto) },
         enabled = texto.isNotBlank() && !cargando,
-        shape = MaterialTheme.shapes.extraLarge,
+        shapes = androidx.compose.material3.ButtonDefaults.shapes(),
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(androidx.compose.material3.ButtonDefaults.MediumContainerHeight)
     ) {
         if (cargando) {
             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)

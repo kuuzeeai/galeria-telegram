@@ -3,6 +3,7 @@ package com.kuzeai.galeriatelegram
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BotonLimpiar() {
     val alcance = rememberCoroutineScope()
@@ -33,7 +35,8 @@ fun BotonLimpiar() {
                 }
             },
             enabled = !trabajando,
-            modifier = Modifier.fillMaxWidth()
+            shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+            modifier = Modifier.fillMaxWidth().height(androidx.compose.material3.ButtonDefaults.MediumContainerHeight)
         ) { Text(if (trabajando) "Limpiando…" else "Limpiar caché") }
         Text(
             resultado ?: "Úsalo antes de cerrar la app. Borra portadas y archivos temporales; tus fotos originales no se tocan.",

@@ -1,15 +1,22 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.kuzeai.galeriatelegram
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
 import android.util.LruCache
-import android.widget.MediaController
+import android.widget.Toast
 import android.widget.VideoView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
@@ -18,12 +25,19 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -34,8 +48,10 @@ import dev.g000sha256.tdl.dto.MessageDocument
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class ItemGaleria(
@@ -124,98 +140,311 @@ private suspend fun cargarItems(canal: Long, c: TdlClient): List<ItemGaleria> {
     return lista
 }
 
+
+/** Favoritos guardados en el teléfono (solo marca visual, no toca Telegram). */
+object Favoritos {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
+
+    fun leer(ctx: Context): Set<Long> =
+        prefs(ctx).getStringSet("favoritos", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
+
+    fun guardar(ctx: Context, ids: Set<Long>) {
+        prefs(ctx).edit().putStringSet("favoritos", ids.map { it.toString() }.toSet()).apply()
+    }
+}
+
+private fun fechaCompleta(segundos: Int): String =
+    Instant.ofEpochSecond(segundos.toLong()).atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(Locale("es")))
+
+private fun tiempo(ms: Int): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return "%02d:%02d".format(s / 60, s % 60)
+}
+
+private fun Context.actividad(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
+}
+
 @Composable
-fun Galeria(modifier: Modifier = Modifier) {
+fun Galeria(
+    modifier: Modifier = Modifier,
+    elementos: List<ItemGaleria>?,
+    alCargar: (List<ItemGaleria>) -> Unit,
+    cuadricula: LazyGridState,
+    busqueda: Boolean,
+    alCerrarBusqueda: () -> Unit,
+    alAjustes: () -> Unit
+) {
     val ctx = LocalContext.current
-    var elementos by remember { mutableStateOf<List<ItemGaleria>?>(null) }
     var abierto by remember { mutableStateOf<ItemGaleria?>(null) }
     var texto by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
+    var favoritos by remember { mutableStateOf(Favoritos.leer(ctx)) }
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val foco = remember { FocusRequester() }
+
     LaunchedEffect(Unit) {
-        val c = TelegramAuth.cliente
-        val canal = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
-            .getLong("canal_id", 0L)
-        elementos = if (c != null && canal != 0L) cargarItems(canal, c) else emptyList()
+        if (elementos == null) {
+            val c = TelegramAuth.cliente
+            val canal = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
+                .getLong("canal_id", 0L)
+            alCargar(if (c != null && canal != 0L) cargarItems(canal, c) else emptyList())
+        }
     }
-    Column(modifier.fillMaxSize()) {
-        TextField(
-            value = texto,
-            onValueChange = { texto = it },
-            placeholder = { Text("Buscar en tu galería") },
-            singleLine = true,
-            shape = CircleShape,
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent
-            ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    LaunchedEffect(busqueda) {
+        if (busqueda) { delay(150); runCatching { foco.requestFocus() } } else texto = ""
+    }
+
+    Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
+        LargeFlexibleTopAppBar(
+            title = { Text("Galería", style = MaterialTheme.typography.headlineLargeEmphasized) },
+            subtitle = {
+                Text(if (elementos == null) "Cargando…" else "${elementos.size} elementos")
+            },
+            actions = {
+                FilledTonalIconButton(
+                    onClick = alAjustes,
+                    modifier = Modifier.padding(end = 8.dp).size(52.dp)
+                ) {
+                    Icon(painterResource(R.drawable.ic_ajustes), contentDescription = "Ajustes")
+                }
+            },
+            scrollBehavior = scroll
         )
+        AnimatedVisibility(visible = busqueda, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
+            TextField(
+                value = texto,
+                onValueChange = { texto = it },
+                placeholder = { Text("Buscar en tu galería") },
+                singleLine = true,
+                shape = CircleShape,
+                leadingIcon = { Icon(painterResource(R.drawable.ic_buscar), contentDescription = null) },
+                trailingIcon = {
+                    IconButton(onClick = { if (texto.isNotEmpty()) texto = "" else alCerrarBusqueda() }) {
+                        Icon(painterResource(R.drawable.ic_cerrar), contentDescription = "Borrar")
+                    }
+                },
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                ),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .focusRequester(foco)
+            )
+        }
         Row(
-            Modifier.padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Todo", "Fotos", "Videos").forEachIndexed { i, t ->
-                FilterChip(selected = filtro == i, onClick = { filtro = i }, label = { Text(t) })
+            listOf("Todo", "Fotos", "Videos", "Favoritos").forEachIndexed { i, t ->
+                FilterChip(
+                    selected = filtro == i,
+                    onClick = { filtro = i },
+                    shape = CircleShape,
+                    label = { Text(t) },
+                    leadingIcon = if (i == 3) {
+                        { Icon(painterResource(R.drawable.ic_corazon_lleno), null, Modifier.size(18.dp)) }
+                    } else null
+                )
             }
         }
-        val lista = elementos
         Box(Modifier.fillMaxSize()) {
-            if (lista == null) {
+            if (elementos == null) {
                 ContainedLoadingIndicator(modifier = Modifier.align(Alignment.Center))
             } else {
-                val visibles = remember(lista, texto, filtro) {
-                    lista.filter {
-                        (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo)) &&
+                val visibles = remember(elementos, texto, filtro, favoritos) {
+                    elementos.filter {
+                        (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo) ||
+                            (filtro == 3 && it.id in favoritos)) &&
                             (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true))
                     }
                 }
                 if (visibles.isEmpty()) {
-                    Text("Nada por aquí", Modifier.align(Alignment.Center))
+                    Column(
+                        Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Box(
+                            Modifier.size(112.dp)
+                                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_galeria), null,
+                                Modifier.size(48.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                        Text("Nada por aquí", style = MaterialTheme.typography.titleLargeEmphasized)
+                    }
                 } else {
-                    Cuadricula(visibles) { abierto = it }
+                    Cuadricula(
+                        lista = visibles,
+                        estado = cuadricula,
+                        conCarrusel = filtro == 0 && texto.isBlank() && visibles.size >= 3,
+                        favoritos = favoritos
+                    ) { abierto = it }
                 }
             }
         }
     }
-    abierto?.let { Visor(it) { abierto = null } }
+    abierto?.let { item ->
+        Visor(
+            item = item,
+            esFavorito = item.id in favoritos,
+            alFavorito = {
+                favoritos = if (item.id in favoritos) favoritos - item.id else favoritos + item.id
+                Favoritos.guardar(ctx, favoritos)
+            }
+        ) { abierto = null }
+    }
 }
 
 @Composable
-private fun Cuadricula(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
+private fun Cuadricula(
+    lista: List<ItemGaleria>,
+    estado: LazyGridState,
+    conCarrusel: Boolean,
+    favoritos: Set<Long>,
+    alTocar: (ItemGaleria) -> Unit
+) {
     val grupos = remember(lista) { lista.groupBy { nombreMes(it.fecha) } }
     LazyVerticalGrid(
+        state = estado,
         columns = GridCells.Adaptive(110.dp),
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 120.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 140.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        grupos.forEach { (mes, items) ->
+        if (conCarrusel) {
+            item(key = "carrusel", span = { GridItemSpan(maxLineSpan) }) {
+                Carrusel(lista.take(8), alTocar)
+            }
+        }
+        grupos.entries.forEachIndexed { n, (mes, items) ->
             item(key = "mes-$mes", span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    mes,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(start = 8.dp, top = 12.dp)
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        mes,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        Modifier.background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            "${items.size}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
             }
             items(items, key = { x -> x.id }) { x ->
-                Celda(x, Modifier.animateItem()) { alTocar(x) }
+                Celda(x, x.id in favoritos, Modifier.animateItem()) { alTocar(x) }
             }
         }
     }
 }
 
 @Composable
-private fun Celda(item: ItemGaleria, modifier: Modifier, alTocar: () -> Unit) {
+private fun Carrusel(items: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Text(
+            "Recientes",
+            style = MaterialTheme.typography.titleLargeEmphasized,
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
+        )
+        val estado = rememberCarouselState { items.size }
+        HorizontalMultiBrowseCarousel(
+            state = estado,
+            preferredItemWidth = 260.dp,
+            itemSpacing = 8.dp,
+            modifier = Modifier.fillMaxWidth().height(240.dp)
+        ) { i ->
+            val x = items[i]
+            Box(
+                Modifier.fillMaxSize()
+                    .maskClip(MaterialTheme.shapes.extraLarge)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable { alTocar(x) }
+            ) {
+                Miniatura(x, 640, false, Modifier.fillMaxSize())
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))
+                        )
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        nombreMes(x.fecha),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (x.esVideo) InsigniaVideo(Modifier.align(Alignment.TopStart).padding(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsigniaVideo(modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(36.dp)
+            .background(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_play), null,
+            Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    }
+}
+
+@Composable
+private fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier) {
     var bmp by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     val mini = remember(item.id) {
         item.mini?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
     }
-    val insignia = MaterialShapes.Cookie9Sided.toShape()
     LaunchedEffect(item.id) {
         val c = TelegramAuth.cliente
         val fid = item.miniId ?: if (!item.esVideo) item.archivoId else null
-        if (c != null && fid != null) bmp = Miniaturas.bitmap(c, fid, 256, true)
+        if (c != null && fid != null) bmp = Miniaturas.bitmap(c, fid, lado, guardar)
     }
+    Box(modifier) {
+        if (mini != null) {
+            Image(mini.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        AnimatedVisibility(visible = bmp != null, enter = fadeIn()) {
+            bmp?.let {
+                Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTocar: () -> Unit) {
     val fuente = remember { MutableInteractionSource() }
     val presionado by fuente.collectIsPressedAsState()
     val esc by animateFloatAsState(
@@ -223,7 +452,7 @@ private fun Celda(item: ItemGaleria, modifier: Modifier, alTocar: () -> Unit) {
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "esc"
     )
     val radio by animateDpAsState(
-        if (presionado) 48.dp else 24.dp,
+        if (presionado) 56.dp else 28.dp,
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "radio"
     )
     val entrada = remember { Animatable(0f) }
@@ -242,31 +471,44 @@ private fun Celda(item: ItemGaleria, modifier: Modifier, alTocar: () -> Unit) {
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(interactionSource = fuente, indication = null, onClick = alTocar)
     ) {
-        if (mini != null) {
-            Image(mini.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
-        AnimatedVisibility(visible = bmp != null, enter = fadeIn()) {
-            bmp?.let {
-                Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-        }
+        Miniatura(item, 256, true, Modifier.fillMaxSize())
         if (item.esVideo) {
-            Box(
-                Modifier.align(Alignment.BottomStart).padding(8.dp).size(32.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, insignia),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("▶", color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
+            InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(8.dp))
+        }
+        if (favorito) {
+            Icon(
+                painterResource(R.drawable.ic_corazon_lleno), null,
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp),
+                tint = Color.White
+            )
         }
     }
 }
 
 @Composable
-private fun Visor(item: ItemGaleria, cerrar: () -> Unit) {
+private fun Visor(
+    item: ItemGaleria,
+    esFavorito: Boolean,
+    alFavorito: () -> Unit,
+    cerrar: () -> Unit
+) {
+    val ctx = LocalContext.current
     var bmp by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var ruta by remember(item.id) { mutableStateOf<String?>(null) }
     var fallo by remember(item.id) { mutableStateOf(false) }
+    var controles by remember { mutableStateOf(true) }
+    var verInfo by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var rotacionFija by remember { mutableStateOf(false) }
+
+    var video by remember(item.id) { mutableStateOf<VideoView?>(null) }
+    var motor by remember(item.id) { mutableStateOf<MediaPlayer?>(null) }
+    var reproduciendo by remember(item.id) { mutableStateOf(false) }
+    var posicion by remember(item.id) { mutableIntStateOf(0) }
+    var duracion by remember(item.id) { mutableIntStateOf(0) }
+    var arrastrando by remember(item.id) { mutableStateOf(false) }
+    var silencio by remember(item.id) { mutableStateOf(false) }
+
     LaunchedEffect(item.id) {
         val c = TelegramAuth.cliente
         if (c == null) { fallo = true; return@LaunchedEffect }
@@ -278,12 +520,32 @@ private fun Visor(item: ItemGaleria, cerrar: () -> Unit) {
             if (bmp == null) fallo = true
         }
     }
-    DisposableEffect(item.id) { onDispose { Limpieza.borrar(item.archivoId) } }
+    LaunchedEffect(video) {
+        while (true) {
+            video?.let {
+                reproduciendo = it.isPlaying
+                if (!arrastrando) posicion = it.currentPosition
+                duracion = it.duration.coerceAtLeast(0)
+            }
+            delay(250)
+        }
+    }
+    DisposableEffect(item.id) {
+        onDispose {
+            Limpieza.borrar(item.archivoId)
+            ctx.actividad()?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
     val entrada = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         entrada.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
     }
-    Dialog(onDismissRequest = cerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val pronto = { Toast.makeText(ctx, "Próximamente", Toast.LENGTH_SHORT).show() }
+
+    Dialog(
+        onDismissRequest = cerrar,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
         Box(
             Modifier.fillMaxSize()
                 .graphicsLayer {
@@ -306,21 +568,193 @@ private fun Visor(item: ItemGaleria, cerrar: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     factory = { x ->
                         VideoView(x).apply {
-                            val mc = MediaController(x)
-                            mc.setAnchorView(this)
-                            setMediaController(mc)
                             setVideoPath(r)
-                            setOnPreparedListener { start() }
+                            setOnPreparedListener { mp ->
+                                motor = mp
+                                duracion = duration
+                                start()
+                            }
+                            setOnCompletionListener { reproduciendo = false }
+                            video = this
                         }
                     }
                 )
             } else {
                 ContainedLoadingIndicator()
             }
-            FilledTonalButton(
-                onClick = cerrar,
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
-            ) { Text("Cerrar") }
+
+            // Capa transparente: un toque muestra u oculta los controles
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { controles = !controles }
+            )
+
+            // Arriba: atrás a la izquierda, rotación y menú a la derecha
+            AnimatedVisibility(
+                visible = controles,
+                modifier = Modifier.align(Alignment.TopCenter),
+                enter = fadeIn() + slideInVertically { -it },
+                exit = fadeOut() + slideOutVertically { -it }
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalIconButton(onClick = cerrar, modifier = Modifier.size(56.dp)) {
+                        Icon(painterResource(R.drawable.ic_atras), contentDescription = "Atrás")
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = {
+                                rotacionFija = !rotacionFija
+                                ctx.actividad()?.requestedOrientation =
+                                    if (rotacionFija) ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                                    else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_rotar),
+                                    contentDescription = "Bloquear rotación",
+                                    tint = if (rotacionFija) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            Box {
+                                IconButton(onClick = { menu = true }) {
+                                    Icon(painterResource(R.drawable.ic_mas), contentDescription = "Más")
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Información") },
+                                        leadingIcon = { Icon(painterResource(R.drawable.ic_info), null) },
+                                        onClick = { menu = false; verInfo = true }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Abajo: reproductor (solo video) y barra de acciones
+            AnimatedVisibility(
+                visible = controles,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it }
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (item.esVideo && ruta != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = {
+                                    val v = video
+                                    if (v != null) {
+                                        if (v.isPlaying) { v.pause(); reproduciendo = false }
+                                        else {
+                                            if (duracion > 0 && posicion >= duracion - 300) v.seekTo(0)
+                                            v.start(); reproduciendo = true
+                                        }
+                                    }
+                                }) {
+                                    Icon(
+                                        painterResource(if (reproduciendo) R.drawable.ic_pausa else R.drawable.ic_play),
+                                        contentDescription = if (reproduciendo) "Pausar" else "Reproducir"
+                                    )
+                                }
+                                Text(tiempo(posicion), style = MaterialTheme.typography.labelMedium)
+                                Slider(
+                                    value = posicion.toFloat().coerceIn(0f, maxOf(duracion, 1).toFloat()),
+                                    onValueChange = { arrastrando = true; posicion = it.toInt() },
+                                    onValueChangeFinished = {
+                                        video?.seekTo(posicion)
+                                        arrastrando = false
+                                    },
+                                    valueRange = 0f..maxOf(duracion, 1).toFloat(),
+                                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                                )
+                                Text(tiempo(duracion), style = MaterialTheme.typography.labelMedium)
+                                IconButton(onClick = {
+                                    silencio = !silencio
+                                    val v = if (silencio) 0f else 1f
+                                    motor?.setVolume(v, v)
+                                }) {
+                                    Icon(
+                                        painterResource(if (silencio) R.drawable.ic_silencio else R.drawable.ic_volumen),
+                                        contentDescription = "Volumen"
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(36.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = alFavorito) {
+                                Icon(
+                                    painterResource(if (esFavorito) R.drawable.ic_corazon_lleno else R.drawable.ic_corazon),
+                                    contentDescription = "Favorito",
+                                    tint = if (esFavorito) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            IconButton(onClick = { pronto() }) {
+                                Icon(painterResource(R.drawable.ic_editar), contentDescription = "Editar")
+                            }
+                            IconButton(onClick = { verInfo = true }) {
+                                Icon(painterResource(R.drawable.ic_info), contentDescription = "Información")
+                            }
+                            IconButton(onClick = { pronto() }) {
+                                Icon(painterResource(R.drawable.ic_compartir), contentDescription = "Compartir")
+                            }
+                            IconButton(onClick = { pronto() }) {
+                                Icon(painterResource(R.drawable.ic_borrar), contentDescription = "Eliminar")
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    if (verInfo) {
+        AlertDialog(
+            onDismissRequest = { verInfo = false },
+            title = { Text("Información") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(item.nombre, style = MaterialTheme.typography.titleMedium)
+                    Text("Tipo: " + if (item.esVideo) "Video" else "Foto")
+                    Text("Fecha: " + fechaCompleta(item.fecha))
+                }
+            },
+            confirmButton = { TextButton(onClick = { verInfo = false }) { Text("Cerrar") } }
+        )
     }
 }
