@@ -53,7 +53,7 @@ object TelegramAuth {
                     return
                 }
                 val carpetaDatos = ctx.filesDir.resolve("tdlib").also { it.mkdirs() }.absolutePath
-                val carpetaArchivos = ctx.cacheDir.resolve("tdlib_files").also { it.mkdirs() }.absolutePath
+                val carpetaArchivos = ctx.cacheDir.resolve("tdlib_files").also { it.deleteRecursively(); it.mkdirs() }.absolutePath
                 val r = c.setTdlibParameters(
                     useTestDc = false,
                     databaseDirectory = carpetaDatos,
