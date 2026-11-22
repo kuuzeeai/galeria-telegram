@@ -109,20 +109,7 @@ fun Pantalla() {
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         bottomBar = {
             if (estado is TelegramAuth.Estado.Listo) {
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = pestana.intValue == 0,
-                        onClick = { pestana.intValue = 0 },
-                        icon = { Text("🏠") },
-                        label = { Text("Inicio") }
-                    )
-                    NavigationBarItem(
-                        selected = pestana.intValue == 1,
-                        onClick = { pestana.intValue = 1 },
-                        icon = { Text("🖼") },
-                        label = { Text("Galería") }
-                    )
-                }
+                BarraInferior(pestana.intValue) { pestana.intValue = it }
             }
         },
         topBar = {
