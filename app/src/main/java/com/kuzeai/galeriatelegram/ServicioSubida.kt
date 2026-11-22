@@ -86,7 +86,7 @@ class ServicioSubida : Service() {
         )
         val b = Notification.Builder(this, CANAL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Galería Telegram")
+            .setContentTitle("TeleGalería")
             .setContentText(texto)
             .setContentIntent(abrir)
             .setOngoing(activa)

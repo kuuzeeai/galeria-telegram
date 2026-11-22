@@ -37,7 +37,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 object Automatico {
     private const val UNICO = "auto_disparo"
     private const val PERIODICO = "auto_periodico"
-    const val MAX_AUTO = 100L * 1024 * 1024
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
 
@@ -112,7 +111,7 @@ class TrabajoSubida(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
             TelegramAuth.estado.first { it is TelegramAuth.Estado.Listo }
         }
         if (listo == null) return Result.retry()
-        Subidor.iniciar(app, 50, Automatico.MAX_AUTO)
+        Subidor.iniciar(app, Int.MAX_VALUE)
         Subidor.esperar()
         if ("disparo" in tags) Automatico.reprogramarDisparo(app)
         return Result.success()
@@ -156,7 +155,7 @@ fun PanelAutomatico() {
             )
         }
         Text(
-            "Detecta fotos y videos nuevos y los sube solo, sin abrir la app. En automático se suben archivos de hasta 100 MB; los más grandes, con «Subir todo».",
+            "Sube todas tus fotos y videos, y detecta los nuevos para subirlos solo, sin abrir la app. Se suben archivos de hasta 2 GB (el límite de Telegram).",
             style = MaterialTheme.typography.bodySmall
         )
     }

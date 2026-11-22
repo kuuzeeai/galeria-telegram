@@ -156,7 +156,7 @@ private fun PantallaAcceso(estado: TelegramAuth.Estado, cargando: Boolean, error
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
-            title = { Text("Galería Telegram", style = MaterialTheme.typography.headlineLargeEmphasized) },
+            title = { Text("TeleGalería", style = MaterialTheme.typography.headlineLargeEmphasized) },
             subtitle = { Text(subtitulo(estado)) },
             scrollBehavior = scroll
         )

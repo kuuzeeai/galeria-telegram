@@ -117,7 +117,7 @@ object Subidor {
             title = "Mi Galería",
             isForum = false,
             isChannel = true,
-            description = "Fotos y videos subidos por Galería Telegram",
+            description = "Fotos y videos subidos por TeleGalería",
             location = null,
             messageAutoDeleteTime = 0,
             forImport = false
@@ -186,7 +186,7 @@ object Subidor {
             while (c.moveToNext()) {
                 val ruta = c.getString(iRuta) ?: continue
                 val archivo = File(ruta)
-                if (!archivo.exists() || archivo.length() > 2_000_000_000L) continue
+                if (!archivo.exists() || archivo.length() > 2_097_152_000L) continue
                 val nombre = c.getString(iNombre) ?: archivo.name
                 if (nombre.startsWith(".")) continue
                 lista.add(Archivo(c.getLong(iId), ruta, nombre))
