@@ -134,14 +134,14 @@ object Subidor {
         }
     }
 
-    private suspend fun enviar(c: TdlClient, canal: Long, a: Archivo): String? {
+    private suspend fun enviarCon(c: TdlClient, canal: Long, a: Archivo, p: PortadaVideo?): String? {
         repeat(3) {
             val r = c.sendMessage(
                 chatId = canal,
                 inputMessageContent = InputMessageDocument(
                     document = InputDocument(
                         document = InputFileLocal(path = a.ruta),
-                        thumbnail = null,
+                        thumbnail = if (p != null) InputThumbnail(thumbnail = InputFileLocal(path = p.archivo.path), width = p.ancho, height = p.alto) else null,
                         disableContentTypeDetection = true
                     ),
                     caption = null
@@ -163,6 +163,15 @@ object Subidor {
             }
         }
         return "Telegram pidió esperar demasiado"
+    }
+
+    private suspend fun enviar(c: TdlClient, canal: Long, a: Archivo): String? {
+        val p = if (Portada.esVideo(a.nombre)) Portada.crear(a.ruta) else null
+        try {
+            return enviarCon(c, canal, a, p)
+        } finally {
+            p?.archivo?.delete()
+        }
     }
 
     private fun listar(ctx: Context): List<Archivo> {
