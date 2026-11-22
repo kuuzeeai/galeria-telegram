@@ -118,7 +118,7 @@ object Etiquetado {
             withContext(Dispatchers.Default) {
                 cargar(ctx)
                 version.value = version.value + 1
-                val faltan = items.filter { it.id !in etiquetas }
+                val faltan = items.filter { !etiquetas.containsKey(it.id) }
                 pendientes.value = faltan.size
                 var nuevos = 0
                 try {
