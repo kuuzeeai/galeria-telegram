@@ -40,13 +40,13 @@ object Subidor {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var trabajo: Job? = null
 
-    fun iniciar(ctx: Context, limite: Int = LIMITE_PRUEBA) {
+    fun iniciar(ctx: Context, limite: Int = LIMITE_PRUEBA, maxBytes: Long = Long.MAX_VALUE) {
         if (trabajo?.isActive == true) return
         val app = ctx.applicationContext
         progreso.update { it.copy(corriendo = true) }
         trabajo = scope.launch {
             try {
-                subirTodo(app, limite)
+                subirTodo(app, limite, maxBytes)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -69,7 +69,7 @@ object Subidor {
         progreso.update { it.copy(mensaje = texto) }
     }
 
-    private suspend fun subirTodo(ctx: Context, limite: Int) {
+    private suspend fun subirTodo(ctx: Context, limite: Int, maxBytes: Long) {
         val c = TelegramAuth.cliente
         if (c == null) {
             aviso("Telegram no está listo")
@@ -78,7 +78,7 @@ object Subidor {
         progreso.value = Progreso(corriendo = true, mensaje = "Buscando tus archivos…")
         val canal = obtenerCanal(ctx, c) ?: return
         val ya = leerSubidos(ctx)
-        val pendientes = listar(ctx).filter { it.id !in ya }.take(limite)
+        val pendientes = listar(ctx).filter { it.id !in ya && File(it.ruta).length() <= maxBytes }.take(limite)
         progreso.value = Progreso(
             corriendo = true,
             total = pendientes.size,

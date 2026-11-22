@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         reconectarTelegram()
+        Automatico.asegurar(applicationContext)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -159,6 +160,7 @@ fun Pantalla() {
                         )
                         is TelegramAuth.Estado.Listo -> {
                             PanelSubida()
+                            PanelAutomatico()
                             Text(
                                 "¡Conectado a Telegram!",
                                 style = MaterialTheme.typography.headlineMedium
