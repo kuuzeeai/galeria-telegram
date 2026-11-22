@@ -475,10 +475,10 @@ internal fun Cuadricula(
     val grupos = remember(lista) { lista.groupBy { nombreMes(it.fecha) } }
     LazyVerticalGrid(
         state = estado,
-        columns = GridCells.Adaptive(110.dp),
+        columns = GridCells.Adaptive(100.dp),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 140.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         if (cabecera != null) {
             item(key = "cabecera", span = { GridItemSpan(maxLineSpan) }) { cabecera() }
@@ -657,7 +657,7 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "esc"
     )
     val radio by animateDpAsState(
-        if (presionado) 56.dp else 28.dp,
+        if (presionado) 32.dp else 16.dp,
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "radio"
     )
     Box(
