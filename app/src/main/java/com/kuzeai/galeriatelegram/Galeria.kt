@@ -498,54 +498,52 @@ internal fun Cuadricula(
     }
 }
 
-/** 5 fotos que cambian cada día: primero las de hace casi un año o más, y si faltan, otras. */
+/** 5 fotos (sin videos) que cambian cada día: primero las de hace casi un año o más, y si faltan, otras. */
 private fun elegirDelDia(lista: List<ItemGaleria>): List<ItemGaleria> {
     val limite = System.currentTimeMillis() / 1000 - 330L * 24 * 3600
     val azar = Random(LocalDate.now().toEpochDay())
-    val (viejos, nuevos) = lista.partition { it.fecha <= limite }
+    val (viejos, nuevos) = lista.filter { !it.esVideo }.partition { it.fecha <= limite }
     return (viejos.shuffled(azar) + nuevos.shuffled(azar)).take(5)
 }
 
 @Composable
 private fun Carrusel(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
     val items = remember(lista) { elegirDelDia(lista) }
-    if (items.isEmpty()) return
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
-        val estado = rememberCarouselState { items.size }
-        LaunchedEffect(items) {
-            if (items.size > 1) {
-                while (true) {
-                    delay(4000)
-                    if (!estado.isScrollInProgress) {
-                        estado.animateScrollToItem((estado.currentItem + 1) % items.size)
-                    }
-                }
+    val n = items.size
+    if (n == 0) return
+    val total = 10_000
+    val inicio = total / 2 - (total / 2) % n
+    val pager = rememberPagerState(initialPage = if (n > 1) inicio else 0) { if (n > 1) total else 1 }
+    LaunchedEffect(items) {
+        if (n > 1) {
+            while (true) {
+                delay(2000)
+                if (!pager.isScrollInProgress) pager.animateScrollToPage(pager.currentPage + 1)
             }
         }
-        HorizontalMultiBrowseCarousel(
-            state = estado,
-            preferredItemWidth = 340.dp,
-            itemSpacing = 8.dp,
-            contentPadding = PaddingValues(horizontal = 4.dp),
-            // ocupa todo el ancho de la pantalla, casi pegado a los bordes
+    }
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+        HorizontalPager(
+            state = pager,
+            pageSpacing = 8.dp,
+            // casi de lado a lado: solo queda una pequeña separación con el borde
             modifier = Modifier
                 .layout { medible, c ->
-                    val extra = 24.dp.roundToPx()
+                    val extra = 8.dp.roundToPx()
                     val w = c.maxWidth + extra
                     val p = medible.measure(c.copy(minWidth = w, maxWidth = w))
                     layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
                 }
-                .height(220.dp)
+                .height(230.dp)
         ) { i ->
-            val x = items[i]
+            val x = items[i % n]
             Box(
                 Modifier.fillMaxSize()
-                    .maskClip(MaterialTheme.shapes.extraLarge)
+                    .clip(RoundedCornerShape(28.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable { alTocar(x) }
             ) {
                 Miniatura(x, 640, false, Modifier.fillMaxSize())
-                if (x.esVideo) InsigniaVideo(Modifier.align(Alignment.TopStart).padding(12.dp))
             }
         }
     }
