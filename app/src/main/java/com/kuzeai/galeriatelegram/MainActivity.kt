@@ -110,16 +110,45 @@ private fun subtitulo(e: TelegramAuth.Estado): String = when (e) {
     is TelegramAuth.Estado.NoSoportado -> "Paso no soportado"
 }
 
+/** Cada pestaña queda siempre lista; al cambiar solo se desvanece la nueva por encima de la anterior. */
+@Composable
+private fun CapaPestana(activa: Boolean, contenido: @Composable () -> Unit) {
+    val t = animateFloatAsState(if (activa) 1f else 0f, tween(220), label = "capa")
+    val fondo = MaterialTheme.colorScheme.surface
+    Box(
+        Modifier.fillMaxSize()
+            .zIndex(if (activa) 1f else 0f)
+            .graphicsLayer {
+                alpha = if (activa) t.value else if (t.value > 0f) 1f else 0f
+            }
+            .background(fondo)
+            .pointerInput(Unit) {}
+    ) {
+        contenido()
+    }
+}
+
 @Composable
 fun Pantalla() {
+    val ctx = LocalContext.current
     val estado by TelegramAuth.estado.collectAsState()
     val cargando by TelegramAuth.cargando.collectAsState()
     val error by TelegramAuth.error.collectAsState()
-    // 0 = Galería (pantalla principal), 1 = Ajustes
+    // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Ajustes
     var pestana by rememberSaveable { mutableIntStateOf(0) }
     var busqueda by rememberSaveable { mutableStateOf(false) }
     var elementos by remember { mutableStateOf<List<ItemGaleria>?>(null) }
     val cuadricula = rememberLazyGridState()
+    var favoritos by remember { mutableStateOf(Favoritos.leer(ctx)) }
+    var albumes by remember { mutableStateOf(Carpetas.leer(ctx)) }
+    val alFavorito = { x: ItemGaleria ->
+        favoritos = if (x.id in favoritos) favoritos - x.id else favoritos + x.id
+        Favoritos.guardar(ctx, favoritos)
+    }
+    val guardarAlbumes = { nuevo: Map<String, Set<Long>> ->
+        albumes = nuevo
+        Carpetas.guardar(ctx, nuevo)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -127,20 +156,7 @@ fun Pantalla() {
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
             if (estado is TelegramAuth.Estado.Listo) {
-                // Las dos pantallas quedan siempre listas; al cambiar solo se desvanece Ajustes.
-                val t = animateFloatAsState(
-                    if (pestana == 1) 1f else 0f,
-                    tween(220),
-                    label = "pestana"
-                )
-                val ajustesArriba by remember { derivedStateOf { t.value > 0f } }
-                val fondo = MaterialTheme.colorScheme.surface
-                Box(
-                    Modifier.fillMaxSize()
-                        .graphicsLayer { alpha = if (t.value >= 1f) 0f else 1f }
-                        .background(fondo)
-                        .pointerInput(Unit) {}
-                ) {
+                CapaPestana(pestana == 0) {
                     Galeria(
                         modifier = Modifier.fillMaxSize(),
                         elementos = elementos,
@@ -148,16 +164,25 @@ fun Pantalla() {
                         cuadricula = cuadricula,
                         busqueda = busqueda,
                         alCerrarBusqueda = { busqueda = false },
-                        alAjustes = { busqueda = false; pestana = 1 }
+                        favoritos = favoritos,
+                        alFavorito = alFavorito,
+                        albumes = albumes,
+                        guardarAlbumes = guardarAlbumes
                     )
                 }
-                Box(
-                    Modifier.fillMaxSize()
-                        .zIndex(if (ajustesArriba) 1f else -1f)
-                        .graphicsLayer { alpha = t.value }
-                        .background(fondo)
-                        .pointerInput(Unit) {}
-                ) {
+                CapaPestana(pestana == 1) {
+                    Albumes(
+                        modifier = Modifier.fillMaxSize(),
+                        activa = pestana == 1,
+                        elementos = elementos,
+                        alCargar = { elementos = it },
+                        favoritos = favoritos,
+                        alFavorito = alFavorito,
+                        albumes = albumes,
+                        guardarAlbumes = guardarAlbumes
+                    )
+                }
+                CapaPestana(pestana == 2) {
                     Ajustes(Modifier.fillMaxSize())
                 }
                 BarraInferior(

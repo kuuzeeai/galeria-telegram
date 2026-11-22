@@ -36,7 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
-/** Barra flotante: pestañas Galería / Ajustes y un círculo de búsqueda aparte. */
+/** Barra flotante: pestañas Galería / Álbumes / Ajustes y un círculo de búsqueda aparte. */
 @Composable
 fun BarraInferior(
     seleccion: Int,
@@ -66,7 +66,8 @@ fun BarraInferior(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Pestana(R.drawable.ic_galeria, "Galería", seleccion == 0) { alElegir(0) }
-                Pestana(R.drawable.ic_ajustes, "Ajustes", seleccion == 1) { alElegir(1) }
+                Pestana(R.drawable.ic_album, "Álbumes", seleccion == 1) { alElegir(1) }
+                Pestana(R.drawable.ic_ajustes, "Ajustes", seleccion == 2) { alElegir(2) }
             }
         }
         AnimatedVisibility(

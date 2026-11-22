@@ -31,6 +31,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -56,7 +57,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
@@ -252,22 +259,16 @@ fun Galeria(
     cuadricula: LazyGridState,
     busqueda: Boolean,
     alCerrarBusqueda: () -> Unit,
-    alAjustes: () -> Unit
+    favoritos: Set<Long>,
+    alFavorito: (ItemGaleria) -> Unit,
+    albumes: Map<String, Set<Long>>,
+    guardarAlbumes: (Map<String, Set<Long>>) -> Unit
 ) {
     val ctx = LocalContext.current
     var abierto by remember { mutableStateOf<ItemGaleria?>(null) }
     var navegables by remember { mutableStateOf<List<ItemGaleria>>(emptyList()) }
     var texto by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
-    var favoritos by remember { mutableStateOf(Favoritos.leer(ctx)) }
-    var carpetas by remember { mutableStateOf(Carpetas.leer(ctx)) }
-    var dialogo by remember { mutableIntStateOf(0) }
-    var nombreTxt by remember { mutableStateOf("") }
-    val nombres = carpetas.keys.toList()
-    val guardarCarpetas = { nuevo: Map<String, Set<Long>> ->
-        carpetas = nuevo
-        Carpetas.guardar(ctx, nuevo)
-    }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val foco = remember { FocusRequester() }
 
@@ -288,14 +289,6 @@ fun Galeria(
             title = { Text("Galería", style = MaterialTheme.typography.headlineLargeEmphasized) },
             subtitle = {
                 Text(if (elementos == null) "Cargando…" else "${elementos.size} elementos")
-            },
-            actions = {
-                FilledTonalIconButton(
-                    onClick = alAjustes,
-                    modifier = Modifier.padding(end = 8.dp).size(52.dp)
-                ) {
-                    Icon(painterResource(R.drawable.ic_ajustes), contentDescription = "Ajustes")
-                }
             },
             scrollBehavior = scroll
         )
@@ -338,38 +331,15 @@ fun Galeria(
                     } else null
                 )
             }
-            nombres.forEachIndexed { n, nombre ->
-                FilterChip(
-                    selected = filtro == 4 + n,
-                    onClick = { filtro = 4 + n },
-                    shape = CircleShape,
-                    label = { Text(nombre) }
-                )
-            }
-            AssistChip(
-                onClick = { nombreTxt = ""; dialogo = 1 },
-                shape = CircleShape,
-                label = { Text("＋ Carpeta") }
-            )
-        }
-        if (filtro >= 4 && nombres.getOrNull(filtro - 4) != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(onClick = { nombreTxt = nombres[filtro - 4]; dialogo = 2 }) { Text("Renombrar") }
-                TextButton(onClick = { dialogo = 3 }) { Text("Eliminar carpeta") }
-            }
         }
         Box(Modifier.fillMaxSize()) {
             if (elementos == null) {
                 ContainedLoadingIndicator(modifier = Modifier.align(Alignment.Center))
             } else {
-                val visibles = remember(elementos, texto, filtro, favoritos, carpetas) {
-                    val enCarpeta: Set<Long> = nombres.getOrNull(filtro - 4)?.let { carpetas[it] } ?: emptySet()
+                val visibles = remember(elementos, texto, filtro, favoritos) {
                     elementos.filter {
                         (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo) ||
-                            (filtro == 3 && it.id in favoritos) || (filtro >= 4 && it.id in enCarpeta)) &&
+                            (filtro == 3 && it.id in favoritos)) &&
                             (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true))
                     }
                 }
@@ -403,58 +373,6 @@ fun Galeria(
             }
         }
     }
-    if (dialogo == 1 || dialogo == 2) {
-        val renombrar = dialogo == 2
-        AlertDialog(
-            onDismissRequest = { dialogo = 0 },
-            title = { Text(if (renombrar) "Renombrar carpeta" else "Nueva carpeta") },
-            text = {
-                OutlinedTextField(
-                    value = nombreTxt,
-                    onValueChange = { nombreTxt = it },
-                    singleLine = true,
-                    label = { Text("Nombre") }
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val n = nombreTxt.trim()
-                    val existe = n in carpetas.keys
-                    if (n.isNotEmpty()) {
-                        if (renombrar) {
-                            val viejo = nombres.getOrNull(filtro - 4)
-                            if (viejo != null && (n == viejo || !existe)) {
-                                val nuevo = LinkedHashMap<String, Set<Long>>()
-                                for ((k, v) in carpetas) nuevo[if (k == viejo) n else k] = v
-                                guardarCarpetas(nuevo)
-                            }
-                        } else if (!existe) {
-                            guardarCarpetas(carpetas + (n to emptySet<Long>()))
-                            filtro = 3 + carpetas.size
-                        }
-                    }
-                    dialogo = 0
-                }) { Text("Guardar") }
-            },
-            dismissButton = { TextButton(onClick = { dialogo = 0 }) { Text("Cancelar") } }
-        )
-    }
-    if (dialogo == 3) {
-        val nombre = nombres.getOrNull(filtro - 4)
-        AlertDialog(
-            onDismissRequest = { dialogo = 0 },
-            title = { Text("¿Eliminar carpeta?") },
-            text = { Text("Se elimina la carpeta «${nombre ?: ""}». Las fotos y los videos no se borran.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (nombre != null) guardarCarpetas(carpetas - nombre)
-                    filtro = 0
-                    dialogo = 0
-                }) { Text("Eliminar") }
-            },
-            dismissButton = { TextButton(onClick = { dialogo = 0 }) { Text("Cancelar") } }
-        )
-    }
     abierto?.let { item ->
         Visor(
             item = item,
@@ -467,24 +385,21 @@ fun Galeria(
                 abierto = resto.getOrNull(minOf(i, resto.lastIndex))
             },
             favoritos = favoritos,
-            alFavorito = { x ->
-                favoritos = if (x.id in favoritos) favoritos - x.id else favoritos + x.id
-                Favoritos.guardar(ctx, favoritos)
-            },
-            carpetas = carpetas,
+            alFavorito = alFavorito,
+            carpetas = albumes,
             alAlternar = { nombre, x ->
-                val dentro = carpetas[nombre] ?: emptySet()
-                guardarCarpetas(carpetas + (nombre to (if (x.id in dentro) dentro - x.id else dentro + x.id)))
+                val dentro = albumes[nombre] ?: emptySet()
+                guardarAlbumes(albumes + (nombre to (if (x.id in dentro) dentro - x.id else dentro + x.id)))
             },
             alNueva = { nombre, x ->
-                guardarCarpetas(carpetas + (nombre to ((carpetas[nombre] ?: emptySet()) + x.id)))
+                guardarAlbumes(albumes + (nombre to ((albumes[nombre] ?: emptySet()) + x.id)))
             }
         ) { abierto = null }
     }
 }
 
 @Composable
-private fun Cuadricula(
+internal fun Cuadricula(
     lista: List<ItemGaleria>,
     estado: LazyGridState,
     conCarrusel: Boolean,
@@ -594,7 +509,7 @@ private fun InsigniaVideo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier) {
+internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier) {
     val fid = item.miniId ?: if (!item.esVideo) item.archivoId else null
     var mini by remember(item.id) { mutableStateOf(Miniaturas.miniGuardada(item.id)) }
     var img by remember(item.id) {
@@ -920,8 +835,38 @@ private fun PaginaVisor(
     }
 }
 
+/** Candado que se abre con un rebote cuando se permite girar la pantalla. */
 @Composable
-private fun Visor(
+private fun IconoCandado(abierto: Boolean, color: Color, modifier: Modifier = Modifier) {
+    val p by animateFloatAsState(
+        if (abierto) 1f else 0f,
+        spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow),
+        label = "candado"
+    )
+    Canvas(modifier.size(24.dp)) {
+        val u = size.width / 24f
+        val cuerpo = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRoundRect(RoundRect(4f * u, 10f * u, 20f * u, 22f * u, CornerRadius(2.5f * u, 2.5f * u)))
+            addOval(Rect(Offset(12f * u, 16f * u), 1.8f * u))
+        }
+        drawPath(cuerpo, color)
+        val arco = Path().apply {
+            moveTo(7f * u, 10f * u)
+            lineTo(7f * u, 7f * u)
+            arcTo(Rect(7f * u, 2f * u, 17f * u, 12f * u), 180f, 180f, false)
+            lineTo(17f * u, 10f * u)
+        }
+        translate(top = -2.5f * u * p) {
+            rotate(-32f * p, Offset(7f * u, 10f * u)) {
+                drawPath(arco, color, style = Stroke(width = 2.2f * u, cap = StrokeCap.Round))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Visor(
     item: ItemGaleria,
     lista: List<ItemGaleria>,
     alBorrado: (ItemGaleria) -> Unit,
@@ -941,7 +886,7 @@ private fun Visor(
     var controles by remember { mutableStateOf(true) }
     var verInfo by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    var rotacionFija by remember { mutableStateOf(false) }
+    var girar by remember { mutableStateOf(false) }
     var porBorrar by remember { mutableStateOf<ItemGaleria?>(null) }
     var verCarpetas by remember { mutableStateOf(false) }
     var tarea by remember { mutableStateOf<String?>(null) }
@@ -965,6 +910,9 @@ private fun Visor(
             }
             delay(250)
         }
+    }
+    LaunchedEffect(Unit) {
+        ctx.actividad()?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -1038,15 +986,14 @@ private fun Visor(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(onClick = {
-                                rotacionFija = !rotacionFija
+                                girar = !girar
                                 ctx.actividad()?.requestedOrientation =
-                                    if (rotacionFija) ActivityInfo.SCREEN_ORIENTATION_LOCKED
-                                    else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                    if (girar) ActivityInfo.SCREEN_ORIENTATION_SENSOR
+                                    else ActivityInfo.SCREEN_ORIENTATION_LOCKED
                             }) {
-                                Icon(
-                                    painterResource(R.drawable.ic_rotar),
-                                    contentDescription = "Bloquear rotación",
-                                    tint = if (rotacionFija) MaterialTheme.colorScheme.primary
+                                IconoCandado(
+                                    abierto = girar,
+                                    color = if (girar) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                             }
@@ -1056,7 +1003,7 @@ private fun Visor(
                                 }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     DropdownMenuItem(
-                                        text = { Text("Agregar a carpeta") },
+                                        text = { Text("Agregar al álbum") },
                                         leadingIcon = { Icon(painterResource(R.drawable.ic_almacen), null) },
                                         onClick = { menu = false; verCarpetas = true }
                                     )
@@ -1260,14 +1207,14 @@ private fun Visor(
         var nueva by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { verCarpetas = false },
-            title = { Text("Agregar a carpeta") },
+            title = { Text("Agregar al álbum") },
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (carpetas.isEmpty()) {
-                        Text("Aún no tienes carpetas. Crea la primera aquí abajo.")
+                        Text("Aún no tienes álbumes. Crea el primero aquí abajo.")
                     }
                     carpetas.keys.forEach { nombre ->
                         val dentro = actual.id in (carpetas[nombre] ?: emptySet())
@@ -1283,7 +1230,7 @@ private fun Visor(
                         value = nueva,
                         onValueChange = { nueva = it },
                         singleLine = true,
-                        label = { Text("Nueva carpeta") },
+                        label = { Text("Crear álbum") },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                     )
                 }
