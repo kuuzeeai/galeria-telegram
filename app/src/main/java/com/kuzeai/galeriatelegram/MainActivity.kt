@@ -188,6 +188,7 @@ fun Pantalla() {
                         is TelegramAuth.Estado.Listo -> {
                             PanelSubida()
                             PanelAutomatico()
+                            BotonLimpiar()
                             Text(
                                 "¡Conectado a Telegram!",
                                 style = MaterialTheme.typography.headlineMedium
