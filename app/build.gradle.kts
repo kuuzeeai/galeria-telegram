@@ -11,12 +11,18 @@ android {
         applicationId = "com.kuzeai.galeriatelegram"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
+
+        val apiId = System.getenv("TG_API_ID")?.trim()?.toIntOrNull() ?: 0
+        val apiHash = System.getenv("TG_API_HASH")?.trim() ?: ""
+        buildConfigField("int", "TG_API_ID", apiId.toString())
+        buildConfigField("String", "TG_API_HASH", "\"$apiHash\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -29,4 +35,6 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.core:core-ktx:1.16.0")
+    implementation("dev.g000sha256:tdl-coroutines:18.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
