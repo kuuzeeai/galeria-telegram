@@ -210,7 +210,7 @@ private fun Celda(item: ItemGaleria, modifier: Modifier, alTocar: () -> Unit) {
     val mini = remember(item.id) {
         item.mini?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
     }
-    val insignia = remember { MaterialShapes.Cookie9Sided.toShape() }
+    val insignia = MaterialShapes.Cookie9Sided.toShape()
     LaunchedEffect(item.id) {
         val c = TelegramAuth.cliente
         val fid = item.miniId ?: if (!item.esVideo) item.archivoId else null
