@@ -466,7 +466,7 @@ fun Galeria(
     }
 }
 
-private const val OBJETIVO_FILA = 3.3f
+private const val OBJETIVO_FILA = 2.6f
 
 /** Reparte las fotos en filas de altura variable, como Google Fotos (usa la proporción real de cada foto). */
 private fun filasJustificadas(items: List<ItemGaleria>): List<List<ItemGaleria>> {
@@ -474,8 +474,10 @@ private fun filasJustificadas(items: List<ItemGaleria>): List<List<ItemGaleria>>
     var fila = ArrayList<ItemGaleria>()
     var suma = 0f
     for (x in items) {
+        if (fila.isNotEmpty() && kotlin.math.abs(suma + x.ratio - OBJETIVO_FILA) > kotlin.math.abs(suma - OBJETIVO_FILA)) {
+            out.add(fila); fila = ArrayList(); suma = 0f
+        }
         fila.add(x); suma += x.ratio
-        if (suma >= OBJETIVO_FILA) { out.add(fila); fila = ArrayList(); suma = 0f }
     }
     if (fila.isNotEmpty()) out.add(fila)
     return out
