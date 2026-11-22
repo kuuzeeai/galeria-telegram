@@ -189,6 +189,7 @@ fun Pantalla() {
                             PanelSubida()
                             PanelAutomatico()
                             BotonLimpiar()
+                            PanelLiberar()
                             Text(
                                 "¡Conectado a Telegram!",
                                 style = MaterialTheme.typography.headlineMedium
