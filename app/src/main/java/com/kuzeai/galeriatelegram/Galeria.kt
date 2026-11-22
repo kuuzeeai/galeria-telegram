@@ -331,6 +331,13 @@ fun Galeria(
     var texto by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
     val foco = remember { FocusRequester() }
+    val etiquetasVersion by Etiquetado.version.collectAsState()
+    val analizando by Etiquetado.pendientes.collectAsState()
+
+    LaunchedEffect(elementos) {
+        val cl = TelegramAuth.cliente
+        if (cl != null && elementos != null && elementos.isNotEmpty()) Etiquetado.procesar(ctx, cl, elementos)
+    }
 
     LaunchedEffect(Unit) {
         if (elementos == null) {
@@ -353,7 +360,7 @@ fun Galeria(
             TextField(
                 value = texto,
                 onValueChange = { texto = it },
-                placeholder = { Text("Buscar en tu galería") },
+                placeholder = { Text(if (analizando > 0) "Buscar en tu galería (analizando $analizando)" else "Buscar en tu galería") },
                 singleLine = true,
                 shape = CircleShape,
                 leadingIcon = { Icon(painterResource(R.drawable.ic_buscar), contentDescription = null) },
@@ -389,10 +396,10 @@ fun Galeria(
                     }
                 }
             } else {
-                val visibles = remember(elementos, texto, filtro) {
+                val visibles = remember(elementos, texto, filtro, etiquetasVersion) {
                     elementos.filter {
                         (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo)) &&
-                            (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true))
+                            (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true) || Etiquetado.coincide(it.id, texto))
                     }
                 }
                 if (visibles.isEmpty()) {
