@@ -466,21 +466,84 @@ fun Galeria(
     }
 }
 
-private const val OBJETIVO_FILA = 2.6f
+private enum class TipoBloque { TRES, GRANDE_IZQ, GRANDE_DER, ANCHO }
 
-/** Reparte las fotos en filas de altura variable, como Google Fotos (usa la proporción real de cada foto). */
-private fun filasJustificadas(items: List<ItemGaleria>): List<List<ItemGaleria>> {
-    val out = ArrayList<List<ItemGaleria>>()
-    var fila = ArrayList<ItemGaleria>()
-    var suma = 0f
-    for (x in items) {
-        if (fila.isNotEmpty() && kotlin.math.abs(suma + x.ratio - OBJETIVO_FILA) > kotlin.math.abs(suma - OBJETIVO_FILA)) {
-            out.add(fila); fila = ArrayList(); suma = 0f
+private class BloqueFotos(val tipo: TipoBloque, val items: List<ItemGaleria>)
+
+/** Mezcla bloques como Google Fotos: tres cuadros, uno grande + dos chicos, o uno ancho. Siempre igual para las mismas fotos. */
+private fun armarBloques(items: List<ItemGaleria>): List<BloqueFotos> {
+    val out = ArrayList<BloqueFotos>()
+    var i = 0
+    var anteriorGrande = true
+    while (i < items.size) {
+        val resto = items.size - i
+        val h = (((items[i].id * 2654435761L) ushr 11) % 10).toInt()
+        val tipo = when {
+            resto < 3 || anteriorGrande -> TipoBloque.TRES
+            h < 2 -> TipoBloque.GRANDE_IZQ
+            h < 4 -> TipoBloque.GRANDE_DER
+            h == 4 -> TipoBloque.ANCHO
+            else -> TipoBloque.TRES
         }
-        fila.add(x); suma += x.ratio
+        val n = when (tipo) {
+            TipoBloque.ANCHO -> 1
+            TipoBloque.TRES -> minOf(3, resto)
+            else -> 3
+        }
+        out.add(BloqueFotos(tipo, items.subList(i, i + n)))
+        anteriorGrande = tipo != TipoBloque.TRES
+        i += n
     }
-    if (fila.isNotEmpty()) out.add(fila)
     return out
+}
+
+@Composable
+private fun BloqueUI(
+    b: BloqueFotos,
+    favoritos: Set<Long>,
+    modifier: Modifier,
+    alTocar: (ItemGaleria) -> Unit
+) {
+    val fotos = b.items
+    when (b.tipo) {
+        TipoBloque.TRES -> Row(
+            modifier.fillMaxWidth().aspectRatio(3f),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            fotos.forEach { x ->
+                Celda(x, x.id in favoritos, Modifier.weight(1f).fillMaxHeight(), 320) { alTocar(x) }
+            }
+            repeat(3 - fotos.size) { Spacer(Modifier.weight(1f)) }
+        }
+        TipoBloque.ANCHO -> Celda(
+            fotos[0], fotos[0].id in favoritos, modifier.fillMaxWidth().aspectRatio(1.4f), 640
+        ) { alTocar(fotos[0]) }
+        else -> {
+            val grandeIzq = b.tipo == TipoBloque.GRANDE_IZQ
+            Row(
+                modifier.fillMaxWidth().aspectRatio(1.5f),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (!grandeIzq) ColumnaChicas(fotos[1], fotos[2], favoritos, Modifier.weight(1f).fillMaxHeight(), alTocar)
+                Celda(fotos[0], fotos[0].id in favoritos, Modifier.weight(2f).fillMaxHeight(), 640) { alTocar(fotos[0]) }
+                if (grandeIzq) ColumnaChicas(fotos[1], fotos[2], favoritos, Modifier.weight(1f).fillMaxHeight(), alTocar)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnaChicas(
+    a: ItemGaleria,
+    b: ItemGaleria,
+    favoritos: Set<Long>,
+    modifier: Modifier,
+    alTocar: (ItemGaleria) -> Unit
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Celda(a, a.id in favoritos, Modifier.weight(1f).fillMaxWidth(), 320) { alTocar(a) }
+        Celda(b, b.id in favoritos, Modifier.weight(1f).fillMaxWidth(), 320) { alTocar(b) }
+    }
 }
 
 @Composable
@@ -493,12 +556,12 @@ internal fun Cuadricula(
     alTocar: (ItemGaleria) -> Unit
 ) {
     val grupos = remember(lista) {
-        lista.groupBy { nombreMes(it.fecha) }.mapValues { (_, v) -> v to filasJustificadas(v) }
+        lista.groupBy { nombreMes(it.fecha) }.mapValues { (_, v) -> v to armarBloques(v) }
     }
     LazyVerticalGrid(
         state = estado,
         columns = GridCells.Adaptive(100.dp),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 140.dp),
+        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 140.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -512,7 +575,7 @@ internal fun Cuadricula(
         }
         grupos.entries.forEachIndexed { n, (mes, par) ->
             val items = par.first
-            val filas = par.second
+            val bloques = par.second
             item(key = "mes-$mes", span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
@@ -535,17 +598,8 @@ internal fun Cuadricula(
                     }
                 }
             }
-            items(filas, key = { f -> "fila-${f.first().id}" }, span = { GridItemSpan(maxLineSpan) }) { fila ->
-                val suma = fila.sumOf { it.ratio.toDouble() }.toFloat()
-                Row(
-                    Modifier.fillMaxWidth().aspectRatio(maxOf(suma, OBJETIVO_FILA)).animateItem(),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    fila.forEach { x ->
-                        Celda(x, x.id in favoritos, Modifier.weight(x.ratio).fillMaxHeight()) { alTocar(x) }
-                    }
-                    if (suma < OBJETIVO_FILA) Spacer(Modifier.weight(OBJETIVO_FILA - suma))
-                }
+            items(bloques, key = { b -> "bloque-${b.items.first().id}" }, span = { GridItemSpan(maxLineSpan) }) { b ->
+                BloqueUI(b, favoritos, Modifier.animateItem(), alTocar)
             }
         }
     }
@@ -682,7 +736,7 @@ private fun ImagenGrande(item: ItemGaleria, modifier: Modifier) {
 }
 
 @Composable
-private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, lado: Int, alTocar: () -> Unit) {
     val fuente = remember { MutableInteractionSource() }
     val presionado by fuente.collectIsPressedAsState()
     val esc = animateFloatAsState(
@@ -703,7 +757,7 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(interactionSource = fuente, indication = null, onClick = alTocar)
     ) {
-        Miniatura(item, 320, true, Modifier.fillMaxSize())
+        Miniatura(item, lado, true, Modifier.fillMaxSize())
         if (item.esVideo) {
             InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
