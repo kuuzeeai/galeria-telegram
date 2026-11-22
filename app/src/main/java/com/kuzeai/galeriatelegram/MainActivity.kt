@@ -2,6 +2,10 @@ package com.kuzeai.galeriatelegram
 
 import android.os.Build
 import android.os.Bundle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -67,6 +71,21 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 
 class MainActivity : ComponentActivity() {
+    private var limpieza: Job? = null
+
+    override fun onStart() {
+        super.onStart()
+        limpieza?.cancel()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        limpieza = MainScope().launch {
+            delay(60_000)
+            Limpieza.todo()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         reconectarTelegram()
