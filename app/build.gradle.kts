@@ -18,6 +18,7 @@ android {
         val apiHash = System.getenv("TG_API_HASH")?.trim() ?: ""
         buildConfigField("int", "TG_API_ID", apiId.toString())
         buildConfigField("String", "TG_API_HASH", "\"$apiHash\"")
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     buildFeatures {
