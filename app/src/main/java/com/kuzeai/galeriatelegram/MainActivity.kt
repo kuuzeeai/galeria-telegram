@@ -25,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -67,6 +71,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 fun AppTheme(content: @Composable () -> Unit) {
     val oscuro = isSystemInDarkTheme()
     val context = LocalContext.current
@@ -75,7 +80,7 @@ fun AppTheme(content: @Composable () -> Unit) {
     } else {
         if (oscuro) darkColorScheme() else lightColorScheme()
     }
-    MaterialTheme(
+    androidx.compose.material3.MaterialExpressiveTheme(
         colorScheme = colores,
         motionScheme = MotionScheme.expressive(),
         content = content
@@ -98,9 +103,28 @@ fun Pantalla() {
     val cargando by TelegramAuth.cargando.collectAsState()
     val error by TelegramAuth.error.collectAsState()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val pestana = remember { mutableIntStateOf(0) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        bottomBar = {
+            if (estado is TelegramAuth.Estado.Listo) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = pestana.intValue == 0,
+                        onClick = { pestana.intValue = 0 },
+                        icon = { Text("🏠") },
+                        label = { Text("Inicio") }
+                    )
+                    NavigationBarItem(
+                        selected = pestana.intValue == 1,
+                        onClick = { pestana.intValue = 1 },
+                        icon = { Text("🖼") },
+                        label = { Text("Galería") }
+                    )
+                }
+            }
+        },
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("Galería Telegram") },
@@ -109,6 +133,9 @@ fun Pantalla() {
             )
         }
     ) { padding ->
+        if (estado is TelegramAuth.Estado.Listo && pestana.intValue == 1) {
+            Galeria(Modifier.padding(padding))
+        } else
         Column(
             modifier = Modifier
                 .fillMaxSize()
