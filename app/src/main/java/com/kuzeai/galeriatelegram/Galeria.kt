@@ -3,8 +3,12 @@
 package com.kuzeai.galeriatelegram
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import androidx.core.content.FileProvider
+import java.io.File
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -307,6 +311,13 @@ fun Galeria(
             item = item,
             lista = navegables,
             alCambiar = { abierto = it },
+            alBorrado = { borrado ->
+                val i = navegables.indexOfFirst { it.id == borrado.id }
+                val resto = navegables.filter { it.id != borrado.id }
+                alCargar((elementos ?: emptyList()).filter { it.id != borrado.id })
+                navegables = resto
+                abierto = resto.getOrNull(minOf(i, resto.lastIndex))
+            },
             esFavorito = item.id in favoritos,
             alFavorito = {
                 favoritos = if (item.id in favoritos) favoritos - item.id else favoritos + item.id
@@ -491,11 +502,43 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
     }
 }
 
+/** Copia el archivo a una carpeta temporal y abre el menú de compartir de Android. */
+private suspend fun compartirArchivo(ctx: Context, item: ItemGaleria) {
+    val c = TelegramAuth.cliente
+    val ruta = if (c != null) Miniaturas.rutaArchivo(c, item.archivoId) else null
+    if (ruta == null) {
+        Toast.makeText(ctx, "No se pudo preparar el archivo", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val uri = try {
+        withContext(Dispatchers.IO) {
+            val dir = File(ctx.cacheDir, "compartir")
+            dir.mkdirs()
+            dir.listFiles()?.forEach { it.delete() }
+            val nombre = item.nombre.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").ifBlank { "archivo" }
+            val destino = File(dir, nombre)
+            File(ruta).copyTo(destino, overwrite = true)
+            FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", destino)
+        }
+    } catch (e: Exception) {
+        Toast.makeText(ctx, "No se pudo preparar el archivo", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val envio = Intent(Intent.ACTION_SEND).apply {
+        type = if (item.esVideo) "video/*" else "image/*"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newRawUri("", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    ctx.startActivity(Intent.createChooser(envio, "Compartir"))
+}
+
 @Composable
 private fun Visor(
     item: ItemGaleria,
     lista: List<ItemGaleria>,
     alCambiar: (ItemGaleria) -> Unit,
+    alBorrado: (ItemGaleria) -> Unit,
     esFavorito: Boolean,
     alFavorito: () -> Unit,
     cerrar: () -> Unit
@@ -508,6 +551,9 @@ private fun Visor(
     var verInfo by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var rotacionFija by remember { mutableStateOf(false) }
+    var confirmarBorrar by remember { mutableStateOf(false) }
+    var ocupado by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
 
     var video by remember(item.id) { mutableStateOf<VideoView?>(null) }
     var motor by remember(item.id) { mutableStateOf<MediaPlayer?>(null) }
@@ -759,10 +805,19 @@ private fun Visor(
                             IconButton(onClick = { verInfo = true }) {
                                 Icon(painterResource(R.drawable.ic_info), contentDescription = "Información")
                             }
-                            IconButton(onClick = { pronto() }) {
+                            IconButton(
+                                enabled = !ocupado,
+                                onClick = {
+                                    alcance.launch {
+                                        ocupado = true
+                                        compartirArchivo(ctx, item)
+                                        ocupado = false
+                                    }
+                                }
+                            ) {
                                 Icon(painterResource(R.drawable.ic_compartir), contentDescription = "Compartir")
                             }
-                            IconButton(onClick = { pronto() }) {
+                            IconButton(enabled = !ocupado, onClick = { confirmarBorrar = true }) {
                                 Icon(painterResource(R.drawable.ic_borrar), contentDescription = "Eliminar")
                             }
                         }
@@ -770,6 +825,37 @@ private fun Visor(
                 }
             }
         }
+    }
+
+    if (confirmarBorrar) {
+        AlertDialog(
+            onDismissRequest = { confirmarBorrar = false },
+            title = { Text("¿Eliminar de Telegram?") },
+            text = {
+                Text(
+                    "Se borrará de tu canal de Telegram. No se puede deshacer. " +
+                        "La copia que tengas en el celular no se toca."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmarBorrar = false
+                    alcance.launch {
+                        ocupado = true
+                        val c = TelegramAuth.cliente
+                        val canal = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
+                            .getLong("canal_id", 0L)
+                        val r = if (c != null && canal != 0L) {
+                            c.deleteMessages(chatId = canal, messageIds = longArrayOf(item.id), revoke = true)
+                        } else null
+                        ocupado = false
+                        if (r is TdlResult.Success) alBorrado(item)
+                        else Toast.makeText(ctx, "No se pudo eliminar", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Eliminar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmarBorrar = false }) { Text("Cancelar") } }
+        )
     }
 
     if (verInfo) {
