@@ -101,7 +101,8 @@ class ItemGaleria(
     val miniId: Int?,
     val archivoId: Int,
     val fecha: Int,
-    val mini: ByteArray?
+    val mini: ByteArray?,
+    val ratio: Float = 1f
 )
 
 private val EXT_IMG = listOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp")
@@ -196,7 +197,9 @@ private suspend fun cargarItems(canal: Long, c: TdlClient): List<ItemGaleria> {
                     lista.add(
                         ItemGaleria(
                             m.id, d.fileName, vid, d.thumbnail?.file?.id,
-                            d.document.id, m.date, d.minithumbnail?.data
+                            d.document.id, m.date, d.minithumbnail?.data,
+                            (d.minithumbnail?.let { t -> if (t.height > 0) t.width.toFloat() / t.height else 1f } ?: 1f)
+                                .coerceIn(0.6f, 1.8f)
                         )
                     )
                 }
@@ -463,6 +466,21 @@ fun Galeria(
     }
 }
 
+private const val OBJETIVO_FILA = 3.3f
+
+/** Reparte las fotos en filas de altura variable, como Google Fotos (usa la proporción real de cada foto). */
+private fun filasJustificadas(items: List<ItemGaleria>): List<List<ItemGaleria>> {
+    val out = ArrayList<List<ItemGaleria>>()
+    var fila = ArrayList<ItemGaleria>()
+    var suma = 0f
+    for (x in items) {
+        fila.add(x); suma += x.ratio
+        if (suma >= OBJETIVO_FILA) { out.add(fila); fila = ArrayList(); suma = 0f }
+    }
+    if (fila.isNotEmpty()) out.add(fila)
+    return out
+}
+
 @Composable
 internal fun Cuadricula(
     lista: List<ItemGaleria>,
@@ -472,7 +490,9 @@ internal fun Cuadricula(
     cabecera: (@Composable () -> Unit)? = null,
     alTocar: (ItemGaleria) -> Unit
 ) {
-    val grupos = remember(lista) { lista.groupBy { nombreMes(it.fecha) } }
+    val grupos = remember(lista) {
+        lista.groupBy { nombreMes(it.fecha) }.mapValues { (_, v) -> v to filasJustificadas(v) }
+    }
     LazyVerticalGrid(
         state = estado,
         columns = GridCells.Adaptive(100.dp),
@@ -488,7 +508,9 @@ internal fun Cuadricula(
                 Carrusel(lista, alTocar)
             }
         }
-        grupos.entries.forEachIndexed { n, (mes, items) ->
+        grupos.entries.forEachIndexed { n, (mes, par) ->
+            val items = par.first
+            val filas = par.second
             item(key = "mes-$mes", span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
@@ -511,8 +533,17 @@ internal fun Cuadricula(
                     }
                 }
             }
-            items(items, key = { x -> x.id }) { x ->
-                Celda(x, x.id in favoritos, Modifier.animateItem()) { alTocar(x) }
+            items(filas, key = { f -> "fila-${f.first().id}" }, span = { GridItemSpan(maxLineSpan) }) { fila ->
+                val suma = fila.sumOf { it.ratio.toDouble() }.toFloat()
+                Row(
+                    Modifier.fillMaxWidth().aspectRatio(maxOf(suma, OBJETIVO_FILA)).animateItem(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    fila.forEach { x ->
+                        Celda(x, x.id in favoritos, Modifier.weight(x.ratio).fillMaxHeight()) { alTocar(x) }
+                    }
+                    if (suma < OBJETIVO_FILA) Spacer(Modifier.weight(OBJETIVO_FILA - suma))
+                }
             }
         }
     }
@@ -661,7 +692,7 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "radio"
     )
     Box(
-        modifier.aspectRatio(1f)
+        modifier
             .graphicsLayer {
                 scaleX = esc.value
                 scaleY = esc.value
@@ -670,7 +701,7 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(interactionSource = fuente, indication = null, onClick = alTocar)
     ) {
-        Miniatura(item, 256, true, Modifier.fillMaxSize())
+        Miniatura(item, 320, true, Modifier.fillMaxSize())
         if (item.esVideo) {
             InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
