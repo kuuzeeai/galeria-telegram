@@ -811,7 +811,6 @@ private fun PaginaVisor(
     var chica by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var ruta by remember(item.id) { mutableStateOf<String?>(null) }
     var fallo by remember(item.id) { mutableStateOf(false) }
-    var listo by remember(item.id) { mutableStateOf(false) }
     var avance by remember(item.id) { mutableFloatStateOf(-1f) }
     var escala by remember(item.id) { mutableFloatStateOf(1f) }
     var desp by remember(item.id) { mutableStateOf(Offset.Zero) }
@@ -845,8 +844,8 @@ private fun PaginaVisor(
             if (c == null) { fallo = true; return@LaunchedEffect }
             delay(200)
             registrar(item.archivoId)
-            val url = ServidorVideo.url(item.archivoId, mimeDe(item))
-            if (url == null) fallo = true else ruta = url
+            val r = bajarArchivo(c, item.archivoId) { avance = it }
+            if (r == null) fallo = true else ruta = r
         }
     }
     LaunchedEffect(escala, activa) { if (activa) alZoom(escala > 1.01f) }
@@ -874,10 +873,9 @@ private fun PaginaVisor(
                         modifier = Modifier.fillMaxSize(),
                         factory = { x ->
                             VideoView(x).apply {
-                                setVideoURI(android.net.Uri.parse(r))
+                                setVideoPath(r)
                                 setOnPreparedListener { mp ->
                                     fijarMotor(mp)
-                                    listo = true
                                     start()
                                 }
                                 setOnCompletionListener { alCompletar() }
@@ -935,7 +933,7 @@ private fun PaginaVisor(
 
         if (fallo) {
             Text("No se pudo abrir", color = Color.White, modifier = Modifier.align(Alignment.Center))
-        } else if ((item.esVideo && activa && (ruta == null || !listo)) || (!item.esVideo && grande == null)) {
+        } else if ((item.esVideo && activa && ruta == null) || (!item.esVideo && grande == null)) {
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
