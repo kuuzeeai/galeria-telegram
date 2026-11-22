@@ -118,10 +118,15 @@ object Miniaturas {
     private val cache = object : LruCache<Int, Bitmap>(50 * 1024 * 1024) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
     }
+    private val cacheGrandes = object : LruCache<Int, Bitmap>(40 * 1024 * 1024) {
+        override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
+    }
     private val cacheMinis = LruCache<Long, ImageBitmap>(3000)
     private val limite = Semaphore(3)
 
-    fun vaciar() { cache.evictAll(); cacheMinis.evictAll() }
+    fun vaciar() { cache.evictAll(); cacheGrandes.evictAll(); cacheMinis.evictAll() }
+
+    fun grandeGuardada(fileId: Int): Bitmap? = cacheGrandes.get(fileId)
 
     fun cacheado(fileId: Int): Bitmap? = cache.get(fileId)
 
@@ -149,6 +154,15 @@ object Miniaturas {
         )
         if (r !is TdlResult.Success) return null
         return r.result.local.path.ifEmpty { null }
+    }
+
+    /** Foto original reducida al tamaño de la pantalla (no se guarda ningún archivo reducido). */
+    suspend fun grande(c: TdlClient, fileId: Int, lado: Int): Bitmap? {
+        cacheGrandes.get(fileId)?.let { return it }
+        val ruta = rutaArchivo(c, fileId) ?: return null
+        val b = limite.withPermit { withContext(Dispatchers.IO) { decodificar(ruta, lado) } }
+        if (b != null) cacheGrandes.put(fileId, b)
+        return b
     }
 
     suspend fun bitmap(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean): Bitmap? {
@@ -317,13 +331,7 @@ fun Galeria(
     var texto by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
     val foco = remember { FocusRequester() }
-    // Solo se observan mientras se busca, para no recomponer toda la galería al etiquetar
-    val verEtiq = if (texto.isNotBlank()) Etiquetas.version.collectAsState().value else 0
-    val prog = if (busqueda) Etiquetas.progreso.collectAsState().value else null
 
-    LaunchedEffect(elementos) {
-        if (elementos != null) Etiquetas.analizar(ctx, elementos)
-    }
     LaunchedEffect(Unit) {
         if (elementos == null) {
             val c = TelegramAuth.cliente
@@ -343,11 +351,10 @@ fun Galeria(
                 .background(MaterialTheme.colorScheme.surface)
         )
         AnimatedVisibility(visible = busqueda, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
-            Column {
             TextField(
                 value = texto,
                 onValueChange = { texto = it },
-                placeholder = { Text("Buscar: gato, paisaje, comida…") },
+                placeholder = { Text("Buscar en tu galería") },
                 singleLine = true,
                 shape = CircleShape,
                 leadingIcon = { Icon(painterResource(R.drawable.ic_buscar), contentDescription = null) },
@@ -365,15 +372,6 @@ fun Galeria(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                     .focusRequester(foco)
             )
-            prog?.let {
-                Text(
-                    "Analizando tus fotos para buscar… ${it.first} de ${it.second}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
-                )
-            }
-            }
         }
         Box(Modifier.fillMaxSize()) {
             val cabecera: @Composable () -> Unit = {
@@ -392,11 +390,10 @@ fun Galeria(
                     }
                 }
             } else {
-                val visibles = remember(elementos, texto, filtro, verEtiq) {
-                    val porEtiqueta = Etiquetas.filtro(texto)
+                val visibles = remember(elementos, texto, filtro) {
                     elementos.filter {
                         (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo)) &&
-                            (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true) || porEtiqueta(it.id))
+                            (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true))
                     }
                 }
                 if (visibles.isEmpty()) {
@@ -528,6 +525,19 @@ private fun Carrusel(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
     val items = remember(lista) { elegirDelDia(lista) }
     val n = items.size
     if (n == 0) return
+    val ctx = LocalContext.current
+    // Baja de antemano las 5 originales y borra las del día anterior para no ocupar espacio
+    LaunchedEffect(items) {
+        val c = TelegramAuth.cliente ?: return@LaunchedEffect
+        items.forEach { Miniaturas.grande(c, it.archivoId, 1080) }
+        val prefs = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
+        val hoy = items.map { it.archivoId }
+        prefs.getString("carrusel_archivos", "")!!
+            .split(',').mapNotNull { it.toIntOrNull() }
+            .filter { it !in hoy }
+            .forEach { Limpieza.borrar(it) }
+        prefs.edit().putString("carrusel_archivos", hoy.joinToString(",")).apply()
+    }
     val total = 10_000
     val inicio = total / 2 - (total / 2) % n
     val pager = rememberPagerState(initialPage = if (n > 1) inicio else 0) { if (n > 1) total else 1 }
@@ -560,7 +570,7 @@ private fun Carrusel(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable { alTocar(x) }
             ) {
-                Miniatura(x, 640, false, Modifier.fillMaxSize())
+                ImagenGrande(x, Modifier.fillMaxSize())
             }
         }
     }
@@ -603,6 +613,32 @@ internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier:
     Box(modifier) {
         mini?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** Foto del carrusel: borrosa al instante, luego la miniatura y al final la original nítida. */
+@Composable
+private fun ImagenGrande(item: ItemGaleria, modifier: Modifier) {
+    var mini by remember(item.id) { mutableStateOf(Miniaturas.miniGuardada(item.id)) }
+    var chica by remember(item.id) { mutableStateOf<ImageBitmap?>(null) }
+    var grande by remember(item.id) {
+        mutableStateOf(Miniaturas.grandeGuardada(item.archivoId)?.asImageBitmap())
+    }
+    LaunchedEffect(item.id) {
+        val c = TelegramAuth.cliente ?: return@LaunchedEffect
+        val datos = item.mini
+        if (mini == null && datos != null) {
+            mini = withContext(Dispatchers.Default) { Miniaturas.decodificarMini(item.id, datos) }
+        }
+        if (grande == null) {
+            item.miniId?.let { chica = Miniaturas.bitmap(c, it, 640, true)?.asImageBitmap() }
+            grande = Miniaturas.grande(c, item.archivoId, 1080)?.asImageBitmap()
+        }
+    }
+    Box(modifier) {
+        mini?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        chica?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        grande?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
 
