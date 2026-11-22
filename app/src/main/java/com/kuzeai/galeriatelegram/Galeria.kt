@@ -101,8 +101,7 @@ class ItemGaleria(
     val miniId: Int?,
     val archivoId: Int,
     val fecha: Int,
-    val mini: ByteArray?,
-    val ratio: Float = 1f
+    val mini: ByteArray?
 )
 
 private val EXT_IMG = listOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp")
@@ -122,15 +121,10 @@ object Miniaturas {
     private val cacheGrandes = object : LruCache<Int, Bitmap>(40 * 1024 * 1024) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
     }
-    private val cacheNitidas = object : LruCache<Int, Bitmap>(32 * 1024 * 1024) {
-        override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
-    }
     private val cacheMinis = LruCache<Long, ImageBitmap>(3000)
     private val limite = Semaphore(3)
 
-    fun vaciar() { cache.evictAll(); cacheGrandes.evictAll(); cacheNitidas.evictAll(); cacheMinis.evictAll() }
-
-    fun nitidaGuardada(fileId: Int): Bitmap? = cacheNitidas.get(fileId)
+    fun vaciar() { cache.evictAll(); cacheGrandes.evictAll(); cacheMinis.evictAll() }
 
     fun grandeGuardada(fileId: Int): Bitmap? = cacheGrandes.get(fileId)
 
@@ -171,23 +165,6 @@ object Miniaturas {
         return b
     }
 
-    /** Foto original reducida a ~900 px por el lado largo, para los cuadros grandes del mosaico. */
-    suspend fun nitida(c: TdlClient, fileId: Int, maxLado: Int): Bitmap? {
-        cacheNitidas.get(fileId)?.let { return it }
-        val ruta = rutaArchivo(c, fileId) ?: return null
-        val b = limite.withPermit {
-            withContext(Dispatchers.IO) {
-                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(ruta, o)
-                var sm = 1
-                while (maxOf(o.outWidth, o.outHeight) / (sm * 2) >= maxLado) sm *= 2
-                BitmapFactory.decodeFile(ruta, BitmapFactory.Options().apply { inSampleSize = sm })
-            }
-        }
-        if (b != null) cacheNitidas.put(fileId, b)
-        return b
-    }
-
     suspend fun bitmap(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean): Bitmap? {
         if (guardar) cache.get(fileId)?.let { return it }
         val ruta = rutaArchivo(c, fileId) ?: return null
@@ -219,9 +196,7 @@ private suspend fun cargarItems(canal: Long, c: TdlClient): List<ItemGaleria> {
                     lista.add(
                         ItemGaleria(
                             m.id, d.fileName, vid, d.thumbnail?.file?.id,
-                            d.document.id, m.date, d.minithumbnail?.data,
-                            (d.minithumbnail?.let { t -> if (t.height > 0) t.width.toFloat() / t.height else 1f } ?: 1f)
-                                .coerceIn(0.6f, 1.8f)
+                            d.document.id, m.date, d.minithumbnail?.data
                         )
                     )
                 }
@@ -488,141 +463,6 @@ fun Galeria(
     }
 }
 
-private enum class TipoBloque { TRES, GRANDE_IZQ, GRANDE_DER, ANCHO, DOS, ALTA_IZQ, ALTA_DER }
-
-private class BloqueFotos(val tipo: TipoBloque, val items: List<ItemGaleria>, val aspecto: Float = 1.4f)
-
-/** Mezcla bloques como Google Fotos. El resultado es siempre el mismo para las mismas fotos. */
-private fun armarBloques(items: List<ItemGaleria>): List<BloqueFotos> {
-    val out = ArrayList<BloqueFotos>()
-    var i = 0
-    var anteriorGrande = true
-    while (i < items.size) {
-        val resto = items.size - i
-        // los ids de Telegram son multiplos de 2^20: se descartan esos bits antes de mezclar
-        val azar = kotlin.random.Random(((items[i].id ushr 20) * 7919L) + 13L)
-        val r = azar.nextInt(100)
-        var tipo = when {
-            anteriorGrande -> if (r < 25) TipoBloque.DOS else TipoBloque.TRES
-            r < 22 -> TipoBloque.TRES
-            r < 36 -> TipoBloque.GRANDE_IZQ
-            r < 50 -> TipoBloque.GRANDE_DER
-            r < 62 -> TipoBloque.ANCHO
-            r < 74 -> TipoBloque.DOS
-            r < 87 -> TipoBloque.ALTA_IZQ
-            else -> TipoBloque.ALTA_DER
-        }
-        val necesita = when (tipo) {
-            TipoBloque.ANCHO -> 1
-            TipoBloque.DOS -> 2
-            TipoBloque.TRES -> 1
-            TipoBloque.GRANDE_IZQ, TipoBloque.GRANDE_DER -> 3
-            else -> 5
-        }
-        if (resto < necesita) tipo = if (resto >= 2) TipoBloque.DOS else TipoBloque.TRES
-        val n = when (tipo) {
-            TipoBloque.ANCHO -> 1
-            TipoBloque.DOS -> 2
-            TipoBloque.TRES -> minOf(3, resto)
-            TipoBloque.GRANDE_IZQ, TipoBloque.GRANDE_DER -> 3
-            else -> 5
-        }
-        val aspecto = listOf(1.0f, 1.4f, 1.8f)[azar.nextInt(3)]
-        out.add(BloqueFotos(tipo, items.subList(i, i + n), aspecto))
-        anteriorGrande = tipo != TipoBloque.TRES && tipo != TipoBloque.DOS
-        i += n
-    }
-    return out
-}
-
-@Composable
-private fun BloqueUI(
-    b: BloqueFotos,
-    favoritos: Set<Long>,
-    modifier: Modifier,
-    alTocar: (ItemGaleria) -> Unit
-) {
-    val fotos = b.items
-    when (b.tipo) {
-        TipoBloque.TRES -> Row(
-            modifier.fillMaxWidth().aspectRatio(3f),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            fotos.forEach { x ->
-                Celda(x, x.id in favoritos, Modifier.weight(1f).fillMaxHeight(), 320) { alTocar(x) }
-            }
-            repeat(3 - fotos.size) { Spacer(Modifier.weight(1f)) }
-        }
-        TipoBloque.DOS -> Row(
-            modifier.fillMaxWidth().aspectRatio(2f),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            fotos.forEach { x ->
-                Celda(x, x.id in favoritos, Modifier.weight(1f).fillMaxHeight(), 480) { alTocar(x) }
-            }
-        }
-        TipoBloque.ANCHO -> Celda(
-            fotos[0], fotos[0].id in favoritos, modifier.fillMaxWidth().aspectRatio(b.aspecto), 640
-        ) { alTocar(fotos[0]) }
-        TipoBloque.GRANDE_IZQ, TipoBloque.GRANDE_DER -> {
-            val grandeIzq = b.tipo == TipoBloque.GRANDE_IZQ
-            Row(
-                modifier.fillMaxWidth().aspectRatio(1.5f),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (!grandeIzq) ColumnaChicas(fotos[1], fotos[2], favoritos, Modifier.weight(1f).fillMaxHeight(), alTocar)
-                Celda(fotos[0], fotos[0].id in favoritos, Modifier.weight(2f).fillMaxHeight(), 640) { alTocar(fotos[0]) }
-                if (grandeIzq) ColumnaChicas(fotos[1], fotos[2], favoritos, Modifier.weight(1f).fillMaxHeight(), alTocar)
-            }
-        }
-        TipoBloque.ALTA_IZQ, TipoBloque.ALTA_DER -> {
-            val altaIzq = b.tipo == TipoBloque.ALTA_IZQ
-            Row(
-                modifier.fillMaxWidth().aspectRatio(1.5f),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (!altaIzq) CuatroChicas(fotos, favoritos, Modifier.weight(2f).fillMaxHeight(), alTocar)
-                Celda(fotos[0], fotos[0].id in favoritos, Modifier.weight(1f).fillMaxHeight(), 640) { alTocar(fotos[0]) }
-                if (altaIzq) CuatroChicas(fotos, favoritos, Modifier.weight(2f).fillMaxHeight(), alTocar)
-            }
-        }
-    }
-}
-
-/** Cuatro cuadros chicos (fotos 1 a 4) en dos filas de dos. */
-@Composable
-private fun CuatroChicas(
-    fotos: List<ItemGaleria>,
-    favoritos: Set<Long>,
-    modifier: Modifier,
-    alTocar: (ItemGaleria) -> Unit
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (f in 0..1) {
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (c in 0..1) {
-                    val x = fotos[1 + f * 2 + c]
-                    Celda(x, x.id in favoritos, Modifier.weight(1f).fillMaxHeight(), 320) { alTocar(x) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ColumnaChicas(
-    a: ItemGaleria,
-    b: ItemGaleria,
-    favoritos: Set<Long>,
-    modifier: Modifier,
-    alTocar: (ItemGaleria) -> Unit
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Celda(a, a.id in favoritos, Modifier.weight(1f).fillMaxWidth(), 320) { alTocar(a) }
-        Celda(b, b.id in favoritos, Modifier.weight(1f).fillMaxWidth(), 320) { alTocar(b) }
-    }
-}
-
 @Composable
 internal fun Cuadricula(
     lista: List<ItemGaleria>,
@@ -632,13 +472,11 @@ internal fun Cuadricula(
     cabecera: (@Composable () -> Unit)? = null,
     alTocar: (ItemGaleria) -> Unit
 ) {
-    val grupos = remember(lista) {
-        lista.groupBy { nombreMes(it.fecha) }.mapValues { (_, v) -> v to armarBloques(v) }
-    }
+    val grupos = remember(lista) { lista.groupBy { nombreMes(it.fecha) } }
     LazyVerticalGrid(
         state = estado,
         columns = GridCells.Adaptive(100.dp),
-        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 140.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 140.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -650,9 +488,7 @@ internal fun Cuadricula(
                 Carrusel(lista, alTocar)
             }
         }
-        grupos.entries.forEachIndexed { n, (mes, par) ->
-            val items = par.first
-            val bloques = par.second
+        grupos.entries.forEachIndexed { n, (mes, items) ->
             item(key = "mes-$mes", span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
@@ -675,8 +511,8 @@ internal fun Cuadricula(
                     }
                 }
             }
-            items(bloques, key = { b -> "bloque-${b.items.first().id}" }, span = { GridItemSpan(maxLineSpan) }) { b ->
-                BloqueUI(b, favoritos, Modifier.animateItem(), alTocar)
+            items(items, key = { x -> x.id }) { x ->
+                Celda(x, x.id in favoritos, Modifier.animateItem()) { alTocar(x) }
             }
         }
     }
@@ -762,16 +598,13 @@ private fun InsigniaVideo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier, nitida: Boolean = false) {
+internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier) {
     val fid = item.miniId ?: if (!item.esVideo) item.archivoId else null
     var mini by remember(item.id) { mutableStateOf(Miniaturas.miniGuardada(item.id)) }
     var img by remember(item.id) {
         mutableStateOf(
             if (guardar && fid != null) Miniaturas.cacheado(fid)?.asImageBitmap() else null
         )
-    }
-    var hd by remember(item.id) {
-        mutableStateOf(if (nitida && !item.esVideo) Miniaturas.nitidaGuardada(item.archivoId)?.asImageBitmap() else null)
     }
     LaunchedEffect(item.id) {
         val datos = item.mini
@@ -782,17 +615,10 @@ internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier:
             val c = TelegramAuth.cliente
             if (c != null && fid != null) img = Miniaturas.bitmap(c, fid, lado, guardar)?.asImageBitmap()
         }
-        // cuadros grandes: tras una pausa (para no cargar mientras se desliza rápido) se pasa a la foto nítida
-        if (nitida && !item.esVideo && hd == null) {
-            delay(250)
-            val c = TelegramAuth.cliente
-            if (c != null) hd = Miniaturas.nitida(c, item.archivoId, 900)?.asImageBitmap()
-        }
     }
     Box(modifier) {
         mini?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        hd?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
 
@@ -823,7 +649,7 @@ private fun ImagenGrande(item: ItemGaleria, modifier: Modifier) {
 }
 
 @Composable
-private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, lado: Int, alTocar: () -> Unit) {
+private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTocar: () -> Unit) {
     val fuente = remember { MutableInteractionSource() }
     val presionado by fuente.collectIsPressedAsState()
     val esc = animateFloatAsState(
@@ -835,7 +661,7 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, lado
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "radio"
     )
     Box(
-        modifier
+        modifier.aspectRatio(1f)
             .graphicsLayer {
                 scaleX = esc.value
                 scaleY = esc.value
@@ -844,7 +670,7 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, lado
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(interactionSource = fuente, indication = null, onClick = alTocar)
     ) {
-        Miniatura(item, lado, true, Modifier.fillMaxSize(), nitida = lado >= 480)
+        Miniatura(item, 256, true, Modifier.fillMaxSize())
         if (item.esVideo) {
             InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
