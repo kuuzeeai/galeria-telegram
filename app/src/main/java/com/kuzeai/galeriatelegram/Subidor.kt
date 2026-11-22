@@ -149,10 +149,10 @@ object Subidor {
                 }
                 is TdlResult.Success -> {
                     val id = r.result.id
-                    while (true) {
+                    for (i in 1..1200) {
                         val res = resultados.remove(id)
                         if (res != null) return if (res.isEmpty()) null else res
-                        delay(500)
+                        delay(500); if (i == 1200) return "Sin confirmación de Telegram (tiempo agotado)"
                     }
                 }
             }
