@@ -19,6 +19,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -37,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -183,6 +186,7 @@ fun Galeria(
 ) {
     val ctx = LocalContext.current
     var abierto by remember { mutableStateOf<ItemGaleria?>(null) }
+    var navegables by remember { mutableStateOf<List<ItemGaleria>>(emptyList()) }
     var texto by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
     var favoritos by remember { mutableStateOf(Favoritos.leer(ctx)) }
@@ -293,7 +297,7 @@ fun Galeria(
                         estado = cuadricula,
                         conCarrusel = filtro == 0 && texto.isBlank() && visibles.size >= 3,
                         favoritos = favoritos
-                    ) { abierto = it }
+                    ) { navegables = visibles; abierto = it }
                 }
             }
         }
@@ -301,6 +305,8 @@ fun Galeria(
     abierto?.let { item ->
         Visor(
             item = item,
+            lista = navegables,
+            alCambiar = { abierto = it },
             esFavorito = item.id in favoritos,
             alFavorito = {
                 favoritos = if (item.id in favoritos) favoritos - item.id else favoritos + item.id
@@ -488,6 +494,8 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
 @Composable
 private fun Visor(
     item: ItemGaleria,
+    lista: List<ItemGaleria>,
+    alCambiar: (ItemGaleria) -> Unit,
     esFavorito: Boolean,
     alFavorito: () -> Unit,
     cerrar: () -> Unit
@@ -531,8 +539,10 @@ private fun Visor(
         }
     }
     DisposableEffect(item.id) {
+        onDispose { Limpieza.borrar(item.archivoId) }
+    }
+    DisposableEffect(Unit) {
         onDispose {
-            Limpieza.borrar(item.archivoId)
             ctx.actividad()?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
@@ -564,31 +574,50 @@ private fun Visor(
             } else if (b != null) {
                 Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             } else if (r != null) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { x ->
-                        VideoView(x).apply {
-                            setVideoPath(r)
-                            setOnPreparedListener { mp ->
-                                motor = mp
-                                duracion = duration
-                                start()
+                key(item.id) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { x ->
+                            VideoView(x).apply {
+                                setVideoPath(r)
+                                setOnPreparedListener { mp ->
+                                    motor = mp
+                                    duracion = duration
+                                    start()
+                                }
+                                setOnCompletionListener { reproduciendo = false }
+                                video = this
                             }
-                            setOnCompletionListener { reproduciendo = false }
-                            video = this
                         }
-                    }
-                )
+                    )
+                }
             } else {
                 ContainedLoadingIndicator()
             }
 
-            // Capa transparente: un toque muestra u oculta los controles
+            // Capa transparente: un toque muestra u oculta los controles;
+            // deslizar a la izquierda va al siguiente archivo y a la derecha al anterior
             Box(
-                Modifier.fillMaxSize().clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { controles = !controles }
+                Modifier.fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { controles = !controles })
+                    }
+                    .pointerInput(item.id, lista) {
+                        val umbral = 80.dp.toPx()
+                        var total = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { total = 0f },
+                            onDragEnd = {
+                                val i = lista.indexOfFirst { it.id == item.id }
+                                if (i >= 0) {
+                                    if (total <= -umbral && i < lista.lastIndex) alCambiar(lista[i + 1])
+                                    else if (total >= umbral && i > 0) alCambiar(lista[i - 1])
+                                }
+                            },
+                            onDragCancel = { total = 0f },
+                            onHorizontalDrag = { _, d -> total += d }
+                        )
+                    }
             )
 
             // Arriba: atrás a la izquierda, rotación y menú a la derecha
