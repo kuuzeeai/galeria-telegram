@@ -78,6 +78,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 class ItemGaleria(
@@ -104,8 +106,21 @@ object Miniaturas {
     private val cache = object : LruCache<Int, Bitmap>(50 * 1024 * 1024) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
     }
+    private val cacheMinis = LruCache<Long, ImageBitmap>(3000)
+    private val limite = Semaphore(3)
 
-    fun vaciar() { cache.evictAll() }
+    fun vaciar() { cache.evictAll(); cacheMinis.evictAll() }
+
+    fun cacheado(fileId: Int): Bitmap? = cache.get(fileId)
+
+    fun miniGuardada(id: Long): ImageBitmap? = cacheMinis.get(id)
+
+    fun decodificarMini(id: Long, datos: ByteArray): ImageBitmap? {
+        cacheMinis.get(id)?.let { return it }
+        val b = BitmapFactory.decodeByteArray(datos, 0, datos.size)?.asImageBitmap()
+        if (b != null) cacheMinis.put(id, b)
+        return b
+    }
 
     private fun decodificar(ruta: String, lado: Int): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -127,7 +142,7 @@ object Miniaturas {
     suspend fun bitmap(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean): Bitmap? {
         if (guardar) cache.get(fileId)?.let { return it }
         val ruta = rutaArchivo(c, fileId) ?: return null
-        val b = withContext(Dispatchers.IO) { decodificar(ruta, lado) }
+        val b = limite.withPermit { withContext(Dispatchers.IO) { decodificar(ruta, lado) } }
         if (b != null && guardar) cache.put(fileId, b)
         return b
     }
@@ -580,24 +595,26 @@ private fun InsigniaVideo(modifier: Modifier = Modifier) {
 
 @Composable
 private fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier) {
-    var bmp by remember(item.id) { mutableStateOf<Bitmap?>(null) }
-    val mini = remember(item.id) {
-        item.mini?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    val fid = item.miniId ?: if (!item.esVideo) item.archivoId else null
+    var mini by remember(item.id) { mutableStateOf(Miniaturas.miniGuardada(item.id)) }
+    var img by remember(item.id) {
+        mutableStateOf(
+            if (guardar && fid != null) Miniaturas.cacheado(fid)?.asImageBitmap() else null
+        )
     }
     LaunchedEffect(item.id) {
-        val c = TelegramAuth.cliente
-        val fid = item.miniId ?: if (!item.esVideo) item.archivoId else null
-        if (c != null && fid != null) bmp = Miniaturas.bitmap(c, fid, lado, guardar)
+        val datos = item.mini
+        if (mini == null && datos != null) {
+            mini = withContext(Dispatchers.Default) { Miniaturas.decodificarMini(item.id, datos) }
+        }
+        if (img == null) {
+            val c = TelegramAuth.cliente
+            if (c != null && fid != null) img = Miniaturas.bitmap(c, fid, lado, guardar)?.asImageBitmap()
+        }
     }
     Box(modifier) {
-        if (mini != null) {
-            Image(mini.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
-        AnimatedVisibility(visible = bmp != null, enter = fadeIn()) {
-            bmp?.let {
-                Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-        }
+        mini?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
 
@@ -605,7 +622,7 @@ private fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: 
 private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTocar: () -> Unit) {
     val fuente = remember { MutableInteractionSource() }
     val presionado by fuente.collectIsPressedAsState()
-    val esc by animateFloatAsState(
+    val esc = animateFloatAsState(
         if (presionado) 0.92f else 1f,
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "esc"
     )
@@ -613,17 +630,11 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
         if (presionado) 56.dp else 28.dp,
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "radio"
     )
-    val entrada = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        entrada.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
-    }
     Box(
         modifier.aspectRatio(1f)
             .graphicsLayer {
-                val e = esc * (0.8f + 0.2f * entrada.value)
-                scaleX = e
-                scaleY = e
-                alpha = entrada.value.coerceIn(0f, 1f)
+                scaleX = esc.value
+                scaleY = esc.value
             }
             .clip(RoundedCornerShape(radio))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)

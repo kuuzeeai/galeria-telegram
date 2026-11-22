@@ -36,7 +36,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.runtime.remember
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -59,6 +58,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
 
 class MainActivity : ComponentActivity() {
     override fun onResume() {
@@ -122,7 +127,20 @@ fun Pantalla() {
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
             if (estado is TelegramAuth.Estado.Listo) {
-                if (pestana == 0) {
+                // Las dos pantallas quedan siempre listas; al cambiar solo se desvanece Ajustes.
+                val t = animateFloatAsState(
+                    if (pestana == 1) 1f else 0f,
+                    tween(220),
+                    label = "pestana"
+                )
+                val ajustesArriba by remember { derivedStateOf { t.value > 0f } }
+                val fondo = MaterialTheme.colorScheme.surface
+                Box(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer { alpha = if (t.value >= 1f) 0f else 1f }
+                        .background(fondo)
+                        .pointerInput(Unit) {}
+                ) {
                     Galeria(
                         modifier = Modifier.fillMaxSize(),
                         elementos = elementos,
@@ -132,7 +150,14 @@ fun Pantalla() {
                         alCerrarBusqueda = { busqueda = false },
                         alAjustes = { busqueda = false; pestana = 1 }
                     )
-                } else {
+                }
+                Box(
+                    Modifier.fillMaxSize()
+                        .zIndex(if (ajustesArriba) 1f else -1f)
+                        .graphicsLayer { alpha = t.value }
+                        .background(fondo)
+                        .pointerInput(Unit) {}
+                ) {
                     Ajustes(Modifier.fillMaxSize())
                 }
                 BarraInferior(
@@ -141,7 +166,7 @@ fun Pantalla() {
                     busquedaActiva = busqueda,
                     alElegir = { busqueda = false; pestana = it },
                     alBuscar = { busqueda = !busqueda },
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f)
                 )
             } else {
                 PantallaAcceso(estado, cargando, error)
