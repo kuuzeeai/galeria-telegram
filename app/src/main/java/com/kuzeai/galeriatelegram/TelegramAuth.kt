@@ -39,6 +39,7 @@ object TelegramAuth {
                 scope.launch { manejar(appContext, nuevo, update.authorizationState) }
             }
         }
+        scope.launch { nuevo.getAuthorizationState() }
     }
 
     private suspend fun manejar(ctx: Context, c: TdlClient, s: AuthorizationState) {
