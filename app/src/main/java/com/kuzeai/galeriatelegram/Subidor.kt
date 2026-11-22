@@ -221,6 +221,11 @@ object Subidor {
         if (huella != null) archivoHuellas(ctx).appendText("$huella\n")
     }
 
+    /** Un archivo bajado de Telegram al teléfono ya está en Telegram: no hay que subirlo otra vez. */
+    fun registrarDescargado(ctx: Context, id: Long, ruta: String) {
+        marcar(ctx, id, huella(ruta))
+    }
+
     // ---- Huella de contenido: detecta archivos ya subidos aunque cambien de carpeta o de ID ----
 
     private fun archivoHuellas(ctx: Context) = File(ctx.filesDir, "huellas.txt")
