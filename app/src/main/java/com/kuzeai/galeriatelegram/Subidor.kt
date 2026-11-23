@@ -190,6 +190,7 @@ object Subidor {
 
     private fun listar(ctx: Context): List<Archivo> {
         val lista = ArrayList<Archivo>()
+        val ignoradas = CarpetasIgnoradas.leer(ctx)
         val uri = android.provider.MediaStore.Files.getContentUri("external")
         val proyeccion = arrayOf(FileColumns._ID, FileColumns.DATA, FileColumns.DISPLAY_NAME)
         val filtro = "${FileColumns.MEDIA_TYPE} IN (${FileColumns.MEDIA_TYPE_IMAGE}, ${FileColumns.MEDIA_TYPE_VIDEO})"
@@ -203,6 +204,7 @@ object Subidor {
                 if (!archivo.exists() || archivo.length() > 2_097_152_000L) continue
                 val nombre = c.getString(iNombre) ?: archivo.name
                 if (nombre.startsWith(".")) continue
+                if ((archivo.parent ?: "") in ignoradas) continue
                 lista.add(Archivo(c.getLong(iId), ruta, nombre))
             }
         }

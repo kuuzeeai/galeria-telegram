@@ -11,6 +11,7 @@ import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -28,6 +29,17 @@ object Streaming {
     private val clave = ByteArray(8).also { SecureRandom().nextBytes(it) }
         .joinToString("") { "%02x".format(it) }
     @Volatile private var servidor: ServerSocket? = null
+    private val alcanceLimpieza = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+    )
+
+    /** Borra del disco lo que se bajó de este video (al salir de su página). */
+    fun liberar(fileId: Int) {
+        tamanos.remove(fileId)
+        acumulado.remove(fileId)
+        val c = TelegramAuth.cliente ?: return
+        alcanceLimpieza.launch { turno.withLock { Limpieza.borrarSeguro(c, fileId) } }
+    }
 
     suspend fun url(c: TdlClient, fileId: Int): String? {
         val r = c.getFile(fileId = fileId)
@@ -129,6 +141,7 @@ object Streaming {
     /** Baja solo [desde, desde+cuanto) y lo lee del archivo parcial de TDLib. */
     private fun leer(c: TdlClient, fileId: Int, desde: Long, cuanto: Int): ByteArray? = runBlocking {
         turno.withLock {
+            if (tamanos[fileId] == null) return@withLock null
             // Entre tramo y tramo no hay descargas en curso: es seguro borrar lo ya reproducido
             if ((acumulado[fileId] ?: 0L) >= PURGA) {
                 Limpieza.borrarSeguro(c, fileId)

@@ -869,6 +869,17 @@ private fun PaginaVisor(
         }
     }
     LaunchedEffect(escala, activa) { if (activa) alZoom(escala > 1.01f) }
+    // Video: al salir de su página se borra lo que se bajó (al volver se vuelve a pedir)
+    LaunchedEffect(item.id, activa) {
+        if (item.esVideo && !activa && ruta != null) {
+            ruta = null
+            avance = -1f
+            Streaming.liberar(item.archivoId)
+        }
+    }
+    DisposableEffect(item.id) {
+        onDispose { if (item.esVideo) Streaming.liberar(item.archivoId) }
+    }
     LaunchedEffect(activa) {
         if (!activa) { escala = 1f; desp = Offset.Zero }
     }

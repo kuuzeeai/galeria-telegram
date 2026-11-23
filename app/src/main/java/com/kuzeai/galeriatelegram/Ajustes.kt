@@ -82,6 +82,13 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
                 PanelAutomatico()
             }
             TarjetaAjuste(
+                titulo = "Carpetas del dispositivo",
+                icono = R.drawable.ic_galeria,
+                forma = MaterialShapes.Cookie12Sided.toShape()
+            ) {
+                PanelCarpetas()
+            }
+            TarjetaAjuste(
                 titulo = "Almacenamiento",
                 icono = R.drawable.ic_almacen,
                 forma = MaterialShapes.Sunny.toShape()
