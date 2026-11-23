@@ -3,6 +3,7 @@
 package com.kuzeai.galeriatelegram
 
 import android.app.Activity
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import android.content.ClipData
 import android.content.ContentUris
 import android.content.ContentValues
@@ -441,7 +442,6 @@ fun Galeria(
                     .focusRequester(foco)
             )
         }
-        Box(Modifier.fillMaxSize()) {
             val cabecera: @Composable () -> Unit = {
                 CabeceraGaleria(
                     subtitulo = if (elementos == null) "Cargando…" else "${elementos.size} elementos",
