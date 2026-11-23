@@ -649,13 +649,13 @@ private fun Carrusel(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
 @Composable
 private fun InsigniaVideo(modifier: Modifier = Modifier) {
     Box(
-        modifier.size(36.dp)
+        modifier.size(32.4.dp)
             .background(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             painterResource(R.drawable.ic_play), null,
-            Modifier.size(18.dp),
+            Modifier.size(16.2.dp),
             tint = MaterialTheme.colorScheme.onPrimaryContainer
         )
     }
