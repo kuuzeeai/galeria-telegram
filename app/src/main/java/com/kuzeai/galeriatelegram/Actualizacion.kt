@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 private const val URL_VERSION =
-    "https://raw.githubusercontent.com/kuuzeeai/galeria-telegram-version/main/version.json"
+    "https://gist.githubusercontent.com/kuuzeeai/f359b6f120e2bacd78e8b10b93cac4c5/raw/version.json"
 
 internal class NuevaVersion(val nombre: String, val notas: String, val enlace: String)
 
