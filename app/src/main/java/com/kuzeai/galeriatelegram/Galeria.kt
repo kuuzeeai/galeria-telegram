@@ -43,6 +43,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
@@ -462,7 +463,20 @@ fun Galeria(
                     }
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                // Deslizar a un lado u otro cambia entre Todo, Fotos y Videos
+                var total = 0f
+                val umbral = 80.dp.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragCancel = { total = 0f },
+                    onDragEnd = {
+                        if (total < -umbral) filtro = minOf(2, filtro + 1)
+                        else if (total > umbral) filtro = maxOf(0, filtro - 1)
+                        total = 0f
+                    }
+                ) { _, dx -> total += dx }
+            }
         ) {
             val cabecera: @Composable () -> Unit = {
                 CabeceraGaleria(
@@ -895,9 +909,11 @@ private fun PaginaVisor(
     fijarMotor: (MediaPlayer) -> Unit,
     alCompletar: () -> Unit,
     registrar: (Int) -> Unit,
+    alDobleToqueVideo: () -> Unit,
     gestos: GestosVideo
 ) {
     val gestosActual by rememberUpdatedState(gestos)
+    val dobleToqueActual by rememberUpdatedState(alDobleToqueVideo)
     var grande by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var chica by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var ruta by remember(item.id) { mutableStateOf<String?>(null) }
@@ -1003,7 +1019,8 @@ private fun PaginaVisor(
                     detectTapGestures(
                         onTap = { alToque() },
                         onDoubleTap = {
-                            if (escala > 1f) { escala = 1f; desp = Offset.Zero } else escala = 2.5f
+                            if (item.esVideo && ruta != null) dobleToqueActual()
+                            else if (escala > 1f) { escala = 1f; desp = Offset.Zero } else escala = 2.5f
                         }
                     )
                 }
@@ -1293,6 +1310,16 @@ internal fun Visor(
                         fijarMotor = { motor = it },
                         alCompletar = { reproduciendo = false },
                         registrar = { vistos.add(it) },
+                        alDobleToqueVideo = {
+                            val v = video
+                            if (v != null) {
+                                if (v.isPlaying) { v.pause(); reproduciendo = false }
+                                else {
+                                    if (duracion > 0 && posicion >= duracion - 300) v.seekTo(0)
+                                    v.start(); reproduciendo = true
+                                }
+                            }
+                        },
                         gestos = GestosVideo(
                             alIniciar = { gestoIniciar(it) },
                             alMoverVertical = { z, d -> gestoVertical(z, d) },
@@ -1389,7 +1416,7 @@ internal fun Visor(
                         .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    if (actual.esVideo && video != null) {
+                    if (false && actual.esVideo && video != null) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer,
