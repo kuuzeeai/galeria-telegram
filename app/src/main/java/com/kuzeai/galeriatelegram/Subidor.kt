@@ -38,6 +38,7 @@ object Subidor {
 
     val progreso = MutableStateFlow(Progreso())
     val resultados = ConcurrentHashMap<Long, String>()
+    val terminadas = MutableStateFlow(0)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var trabajo: Job? = null
@@ -55,6 +56,7 @@ object Subidor {
                 aviso("Error: ${e.message}")
             } finally {
                 progreso.update { it.copy(corriendo = false, actual = "") }
+                if (progreso.value.subidos > 0) terminadas.update { it + 1 }
             }
         }
     }
