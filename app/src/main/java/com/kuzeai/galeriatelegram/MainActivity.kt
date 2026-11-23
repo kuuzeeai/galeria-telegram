@@ -99,7 +99,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppTheme {
                 Pantalla()
-                AvisoActualizacion()
             }
         }
     }
