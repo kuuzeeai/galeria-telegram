@@ -21,7 +21,10 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.provider.Settings
+import android.view.Window
 import android.util.LruCache
 import android.widget.Toast
 import android.widget.VideoView
@@ -76,6 +79,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import dev.g000sha256.tdl.TdlClient
 import dev.g000sha256.tdl.TdlResult
 import dev.g000sha256.tdl.dto.MessageDocument
@@ -281,6 +288,21 @@ private fun tiempo(ms: Int): String {
     return "%02d:%02d".format(s / 60, s % 60)
 }
 
+private data class IndicadorGesto(val texto: String, val progreso: Float?)
+
+/** Brillo con el que empieza el gesto: el de la ventana si ya se cambió, si no el del sistema. */
+private fun brilloInicial(ventana: Window?, ctx: Context): Float {
+    val v = ventana?.attributes?.screenBrightness ?: -1f
+    if (v >= 0f) return v
+    val a = ctx.actividad()?.window?.attributes?.screenBrightness ?: -1f
+    if (a >= 0f) return a
+    return try {
+        Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
+    } catch (e: Exception) {
+        0.5f
+    }
+}
+
 private fun Context.actividad(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {
@@ -310,8 +332,12 @@ private fun CabeceraGaleria(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            FilledTonalIconButton(onClick = alAjustes, modifier = Modifier.size(52.dp)) {
-                Icon(painterResource(R.drawable.ic_ajustes), contentDescription = "Ajustes")
+            FilledTonalIconButton(onClick = alAjustes, modifier = Modifier.size(46.8.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_ajustes),
+                    contentDescription = "Ajustes",
+                    modifier = Modifier.size(21.6.dp)
+                )
             }
         }
         Row(
@@ -825,8 +851,10 @@ private fun PaginaVisor(
     fijarVideo: (VideoView?) -> Unit,
     fijarMotor: (MediaPlayer) -> Unit,
     alCompletar: () -> Unit,
-    registrar: (Int) -> Unit
+    registrar: (Int) -> Unit,
+    gestos: GestosVideo
 ) {
+    val gestosActual by rememberUpdatedState(gestos)
     var grande by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var chica by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var ruta by remember(item.id) { mutableStateOf<String?>(null) }
@@ -960,6 +988,18 @@ private fun PaginaVisor(
                         } while (!consumido && ev.changes.any { it.pressed })
                     }
                 }
+                // Solo en video: derecha = volumen, izquierda = brillo, centro = adelantar/atrasar
+                .pointerInput(item.id, activa, ruta != null) {
+                    if (item.esVideo && activa && ruta != null) {
+                        detectarGestosVideo(
+                            habilitado = { escala <= 1f },
+                            alIniciar = { gestosActual.alIniciar(it) },
+                            alMoverVertical = { z, d -> gestosActual.alMoverVertical(z, d) },
+                            alMoverHorizontal = { gestosActual.alMoverHorizontal(it) },
+                            alTerminar = { gestosActual.alTerminar() }
+                        )
+                    }
+                }
         )
 
         if (fallo) {
@@ -1048,6 +1088,110 @@ internal fun Visor(
     var silencio by remember(actual.id) { mutableStateOf(false) }
     val vistos = remember { HashSet<Int>() }
 
+    // Gestos del video (volumen / brillo / adelantar)
+    val audio = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val ventanaRef = remember { arrayOfNulls<Window>(1) }
+    var volumenFrac by remember { mutableFloatStateOf(0f) }
+    var brilloFrac by remember { mutableFloatStateOf(-1f) }
+    var indicador by remember { mutableStateOf<IndicadorGesto?>(null) }
+    var gestoActivo by remember { mutableStateOf(false) }
+    var zonaGesto by remember { mutableIntStateOf(-1) }
+    var seekInicio by remember { mutableIntStateOf(0) }
+    var seekDestino by remember { mutableIntStateOf(0) }
+    var seekTotal by remember { mutableFloatStateOf(0f) }
+    var seekSalto by remember { mutableIntStateOf(0) }
+
+    // Al empezar a reproducirse un video los controles bajan; solo suben con un toque
+    LaunchedEffect(actual.id, reproduciendo) {
+        if (reproduciendo) controles = false
+    }
+    // El aviso del gesto se quita un momento después de soltar
+    LaunchedEffect(indicador, gestoActivo) {
+        if (indicador != null && !gestoActivo) {
+            delay(700)
+            indicador = null
+        }
+    }
+
+    fun gestoIniciar(zona: Int) {
+        zonaGesto = zona
+        gestoActivo = true
+        if (zona == 2) {
+            val m = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            volumenFrac = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / m
+        } else if (zona == 0) {
+            if (brilloFrac < 0f) brilloFrac = brilloInicial(ventanaRef[0], ctx)
+        } else {
+            seekInicio = video?.currentPosition ?: 0
+            seekDestino = seekInicio
+            seekTotal = 0f
+            seekSalto = 0
+            arrastrando = video != null && duracion > 0
+        }
+    }
+
+    fun gestoVertical(zona: Int, d: Float) {
+        val cambio = -d * 1.5f
+        if (zona == 2) {
+            volumenFrac = (volumenFrac + cambio).coerceIn(0f, 1f)
+            try {
+                val m = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                audio.setStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    (volumenFrac * m).roundToInt().coerceIn(0, m),
+                    0
+                )
+            } catch (e: Exception) {
+            }
+            indicador = IndicadorGesto("Volumen  ${(volumenFrac * 100).roundToInt()} %", volumenFrac)
+        } else if (zona == 0) {
+            brilloFrac = (brilloFrac + cambio).coerceIn(0.01f, 1f)
+            ventanaRef[0]?.let { w ->
+                val p = w.attributes
+                p.screenBrightness = brilloFrac
+                w.attributes = p
+            }
+            indicador = IndicadorGesto("Brillo  ${(brilloFrac * 100).roundToInt()} %", brilloFrac)
+        }
+    }
+
+    fun gestoHorizontal(d: Float) {
+        if (!arrastrando || duracion <= 0) return
+        seekTotal += d
+        val rango = minOf(duracion, 120_000).toFloat()
+        val bruto = seekInicio + seekTotal * rango
+        val holgura = 0.25f * rango
+        seekSalto = when {
+            bruto > duracion + holgura && pager.settledPage < lista.lastIndex -> 1
+            bruto < -holgura && pager.settledPage > 0 -> -1
+            else -> 0
+        }
+        seekDestino = bruto.coerceIn(0f, duracion.toFloat()).toInt()
+        posicion = seekDestino
+        val dif = (seekDestino - seekInicio) / 1000
+        val texto = when (seekSalto) {
+            1 -> "Siguiente  ›"
+            -1 -> "‹  Anterior"
+            else -> "${tiempo(seekDestino)} / ${tiempo(duracion)}   (${if (dif >= 0) "+" else "-"}${abs(dif)} s)"
+        }
+        indicador = IndicadorGesto(texto, null)
+    }
+
+    fun gestoTerminar() {
+        gestoActivo = false
+        if (zonaGesto == 1 && arrastrando) {
+            val salto = seekSalto
+            if (salto != 0) {
+                val destino = pager.settledPage + salto
+                alcance.launch { pager.animateScrollToPage(destino) }
+            } else {
+                video?.seekTo(seekDestino)
+            }
+            arrastrando = false
+        }
+        zonaGesto = -1
+    }
+
     LaunchedEffect(video) {
         while (true) {
             video?.let {
@@ -1076,6 +1220,7 @@ internal fun Visor(
         onDismissRequest = cerrar,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        ventanaRef[0] = (LocalView.current.parent as? DialogWindowProvider)?.window
         Box(
             Modifier.fillMaxSize()
                 .graphicsLayer {
@@ -1104,8 +1249,31 @@ internal fun Visor(
                         fijarVideo = { video = it },
                         fijarMotor = { motor = it },
                         alCompletar = { reproduciendo = false },
-                        registrar = { vistos.add(it) }
+                        registrar = { vistos.add(it) },
+                        gestos = GestosVideo(
+                            alIniciar = { gestoIniciar(it) },
+                            alMoverVertical = { z, d -> gestoVertical(z, d) },
+                            alMoverHorizontal = { gestoHorizontal(it) },
+                            alTerminar = { gestoTerminar() }
+                        )
                     )
+                }
+            }
+
+            // Aviso de volumen / brillo / posición mientras se hace el gesto
+            indicador?.let { ind ->
+                Column(
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(ind.texto, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    ind.progreso?.let { p ->
+                        LinearProgressIndicator(progress = { p }, modifier = Modifier.width(140.dp))
+                    }
                 }
             }
 

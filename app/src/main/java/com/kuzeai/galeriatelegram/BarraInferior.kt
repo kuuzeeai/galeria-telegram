@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Barra flotante: pestañas Galería / Álbumes / Favoritos y un círculo de búsqueda aparte. */
 @Composable
@@ -51,7 +52,7 @@ fun BarraInferior(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(10.8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
@@ -61,8 +62,8 @@ fun BarraInferior(
             tonalElevation = 3.dp
         ) {
             Row(
-                modifier = Modifier.padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(7.2.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Pestana(R.drawable.ic_galeria, "Galería", seleccion == 0) { alElegir(0) }
@@ -89,10 +90,14 @@ fun BarraInferior(
                 color = fondo,
                 contentColor = tinta,
                 shadowElevation = 6.dp,
-                modifier = Modifier.size(64.dp)
+                modifier = Modifier.size(57.6.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_buscar), contentDescription = "Buscar")
+                    Icon(
+                        painterResource(R.drawable.ic_buscar),
+                        contentDescription = "Buscar",
+                        modifier = Modifier.size(21.6.dp)
+                    )
                 }
             }
         }
@@ -126,10 +131,10 @@ private fun Pestana(icono: Int, texto: String, elegida: Boolean, alTocar: () -> 
         )
     ) {
         Row(
-            modifier = Modifier.height(52.dp).padding(horizontal = 18.dp),
+            modifier = Modifier.height(46.8.dp).padding(horizontal = 16.2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(painterResource(icono), contentDescription = texto, modifier = Modifier.size(24.dp))
+            Icon(painterResource(icono), contentDescription = texto, modifier = Modifier.size(21.6.dp))
             AnimatedVisibility(
                 visible = elegida,
                 enter = expandHorizontally() + fadeIn(),
@@ -137,9 +142,9 @@ private fun Pestana(icono: Int, texto: String, elegida: Boolean, alTocar: () -> 
             ) {
                 Text(
                     text = texto,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.6.sp, lineHeight = 18.sp),
                     maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp)
+                    modifier = Modifier.padding(start = 7.2.dp)
                 )
             }
         }
