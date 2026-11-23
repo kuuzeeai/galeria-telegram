@@ -844,7 +844,7 @@ private fun PaginaVisor(
             if (c == null) { fallo = true; return@LaunchedEffect }
             delay(200)
             registrar(item.archivoId)
-            val r = bajarArchivo(c, item.archivoId) { avance = it }
+            val r = Streaming.url(c, item.archivoId) ?: bajarArchivo(c, item.archivoId) { avance = it }
             if (r == null) fallo = true else ruta = r
         }
     }
