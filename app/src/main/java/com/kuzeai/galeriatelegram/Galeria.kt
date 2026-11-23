@@ -156,13 +156,29 @@ object Miniaturas {
         return b
     }
 
-    private fun decodificar(ruta: String, lado: Int): Bitmap? {
+    private fun decodificar(ruta: String, lado: Int, ajustar: Boolean = false): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(ruta, o)
         var s = 1
         while (o.outWidth / (s * 2) >= lado && o.outHeight / (s * 2) >= lado) s *= 2
-        val o2 = BitmapFactory.Options().apply { inSampleSize = s }
-        return BitmapFactory.decodeFile(ruta, o2)
+        val o2 = BitmapFactory.Options().apply {
+            inSampleSize = s
+            if (ajustar) inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        val b = BitmapFactory.decodeFile(ruta, o2) ?: return null
+        if (!ajustar) return b
+        // Miniatura de cuadrícula: se reduce al tamaño exacto de la celda (nunca se agranda)
+        val menor = minOf(b.width, b.height)
+        if (menor <= lado * 1.1f) return b
+        val e = lado.toFloat() / menor
+        val r = Bitmap.createScaledBitmap(
+            b,
+            (b.width * e).roundToInt().coerceAtLeast(1),
+            (b.height * e).roundToInt().coerceAtLeast(1),
+            true
+        )
+        if (r !== b) b.recycle()
+        return r
     }
 
     suspend fun rutaArchivo(c: TdlClient, fileId: Int): String? {
@@ -187,15 +203,15 @@ object Miniaturas {
         return b
     }
 
-    suspend fun bitmap(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean): Bitmap? {
+    suspend fun bitmap(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean, ajustar: Boolean = false): Bitmap? {
         entrar(fileId)
-        try { return bitmapInterna(c, fileId, lado, guardar) } finally { salir(fileId) }
+        try { return bitmapInterna(c, fileId, lado, guardar, ajustar) } finally { salir(fileId) }
     }
 
-    private suspend fun bitmapInterna(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean): Bitmap? {
+    private suspend fun bitmapInterna(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean, ajustar: Boolean): Bitmap? {
         if (guardar) cache.get(fileId)?.let { return it }
         val ruta = rutaArchivo(c, fileId) ?: return null
-        val b = limite.withPermit { withContext(Dispatchers.IO) { decodificar(ruta, lado) } }
+        val b = limite.withPermit { withContext(Dispatchers.IO) { decodificar(ruta, lado, ajustar) } }
         if (b != null && guardar) cache.put(fileId, b)
         return b
     }
@@ -521,23 +537,25 @@ internal fun Cuadricula(
     val grupos = remember(lista) { lista.groupBy { nombreMes(it.fecha) } }
     LazyVerticalGrid(
         state = estado,
-        columns = GridCells.Adaptive(100.dp),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 140.dp),
+        columns = GridCells.Fixed(4),
+        contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 4.dp, bottom = 140.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         if (cabecera != null) {
-            item(key = "cabecera", span = { GridItemSpan(maxLineSpan) }) { cabecera() }
+            item(key = "cabecera", span = { GridItemSpan(maxLineSpan) }) {
+                Box(Modifier.padding(horizontal = 12.dp)) { cabecera() }
+            }
         }
         if (conCarrusel) {
             item(key = "carrusel", span = { GridItemSpan(maxLineSpan) }) {
-                Carrusel(lista, alTocar)
+                Box(Modifier.padding(horizontal = 12.dp)) { Carrusel(lista, alTocar) }
             }
         }
         grupos.entries.forEachIndexed { n, (mes, items) ->
             item(key = "mes-$mes", span = { GridItemSpan(maxLineSpan) }) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -644,7 +662,7 @@ private fun InsigniaVideo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier) {
+internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier: Modifier, ajustar: Boolean = false) {
     val fid = item.miniId ?: if (!item.esVideo) item.archivoId else null
     var mini by remember(item.id) { mutableStateOf(Miniaturas.miniGuardada(item.id)) }
     var img by remember(item.id) {
@@ -659,7 +677,7 @@ internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier:
         }
         if (img == null) {
             val c = TelegramAuth.cliente
-            if (c != null && fid != null) img = Miniaturas.bitmap(c, fid, lado, guardar)?.asImageBitmap()
+            if (c != null && fid != null) img = Miniaturas.bitmap(c, fid, lado, guardar, ajustar)?.asImageBitmap()
         }
     }
     Box(modifier) {
@@ -716,7 +734,10 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(interactionSource = fuente, indication = null, onClick = alTocar)
     ) {
-        Miniatura(item, 256, true, Modifier.fillMaxSize())
+        // 4 columnas: la miniatura se pide del tamaño real de la celda en esta pantalla
+        val lado = (LocalConfiguration.current.screenWidthDp *
+            LocalContext.current.resources.displayMetrics.density / 4f).roundToInt().coerceAtLeast(96)
+        Miniatura(item, lado, true, Modifier.fillMaxSize(), ajustar = true)
         if (item.esVideo) {
             InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
