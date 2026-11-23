@@ -217,7 +217,7 @@ object Miniaturas {
     }
 }
 
-private suspend fun cargarItems(canal: Long, c: TdlClient): List<ItemGaleria> {
+internal suspend fun cargarItems(canal: Long, c: TdlClient): List<ItemGaleria> {
     c.getChat(chatId = canal)
     val lista = ArrayList<ItemGaleria>()
     var ultimo = 0L
