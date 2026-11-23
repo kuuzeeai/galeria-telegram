@@ -229,6 +229,11 @@ object Subidor {
         marcar(ctx, id, huella(ruta))
     }
 
+    /** Solo recuerda el contenido (para que una copia en otra carpeta no se suba). */
+    fun registrarHuella(ctx: Context, ruta: String) {
+        huella(ruta)?.let { archivoHuellas(ctx).appendText(it + System.lineSeparator()) }
+    }
+
     // ---- Huella de contenido: detecta archivos ya subidos aunque cambien de carpeta o de ID ----
 
     private fun archivoHuellas(ctx: Context) = File(ctx.filesDir, "huellas.txt")

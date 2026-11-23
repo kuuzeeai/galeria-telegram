@@ -96,6 +96,13 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
                 BotonLimpiar()
                 PanelLiberar()
             }
+            TarjetaAjuste(
+                titulo = "Descargar todo",
+                icono = R.drawable.ic_descargar,
+                forma = MaterialShapes.Cookie9Sided.toShape()
+            ) {
+                PanelRespaldo()
+            }
         }
     }
 }

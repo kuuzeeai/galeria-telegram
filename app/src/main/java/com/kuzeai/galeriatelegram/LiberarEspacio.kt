@@ -42,7 +42,7 @@ object Liberar {
     private fun idsSubidos(ctx: Context): Set<Long> {
         val f = File(ctx.filesDir, "subidos.txt")
         if (!f.exists()) return emptySet()
-        return f.readLines().mapNotNull { it.trim().toLongOrNull() }.toHashSet()
+        return f.readLines().mapNotNull { it.trim().toLongOrNull() }.toHashSet() - Respaldo.protegidos(ctx)
     }
 
     fun buscar(ctx: Context): List<Candidato> {

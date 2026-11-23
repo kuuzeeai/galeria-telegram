@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         limpieza = MainScope().launch {
             delay(60_000)
-            Limpieza.todo()
+            if (!Respaldo.activo()) Limpieza.todo()
         }
     }
 
