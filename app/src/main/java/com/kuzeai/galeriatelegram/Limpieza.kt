@@ -27,8 +27,15 @@ object Limpieza {
         return r is TdlResult.Success
     }
 
+    /** Borra solo copias de la caché de la app; nunca un archivo original del celular. */
+    suspend fun borrarSeguro(c: dev.g000sha256.tdl.TdlClient, fileId: Int) {
+        val r = c.getFile(fileId = fileId)
+        val ruta = if (r is TdlResult.Success) r.result.local.path else ""
+        if (ruta.isEmpty() || "/tdlib_files/" in ruta) c.deleteFile(fileId = fileId)
+    }
+
     fun borrar(fileId: Int) {
         val c = TelegramAuth.cliente ?: return
-        alcance.launch { c.deleteFile(fileId = fileId) }
+        alcance.launch { borrarSeguro(c, fileId) }
     }
 }

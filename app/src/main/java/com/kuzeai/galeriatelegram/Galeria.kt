@@ -126,6 +126,16 @@ object Miniaturas {
 
     fun vaciar() { cache.evictAll(); cacheGrandes.evictAll(); cacheMinis.evictAll() }
 
+    // Lo que se baja solo para mostrarlo se borra del disco apenas se decodifica
+    private val usos = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    private fun entrar(id: Int) { usos.merge(id, 1) { a, b -> a + b } }
+
+    private fun salir(id: Int) {
+        val quedan = usos.compute(id) { _, v -> if (v == null || v <= 1) null else v - 1 }
+        if (quedan == null) Limpieza.borrar(id)
+    }
+
     fun grandeGuardada(fileId: Int): Bitmap? = cacheGrandes.get(fileId)
 
     fun cacheado(fileId: Int): Bitmap? = cache.get(fileId)
@@ -158,6 +168,11 @@ object Miniaturas {
 
     /** Foto original reducida al tamaño de la pantalla (no se guarda ningún archivo reducido). */
     suspend fun grande(c: TdlClient, fileId: Int, lado: Int): Bitmap? {
+        entrar(fileId)
+        try { return grandeInterna(c, fileId, lado) } finally { salir(fileId) }
+    }
+
+    private suspend fun grandeInterna(c: TdlClient, fileId: Int, lado: Int): Bitmap? {
         cacheGrandes.get(fileId)?.let { return it }
         val ruta = rutaArchivo(c, fileId) ?: return null
         val b = limite.withPermit { withContext(Dispatchers.IO) { decodificar(ruta, lado) } }
@@ -166,6 +181,11 @@ object Miniaturas {
     }
 
     suspend fun bitmap(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean): Bitmap? {
+        entrar(fileId)
+        try { return bitmapInterna(c, fileId, lado, guardar) } finally { salir(fileId) }
+    }
+
+    private suspend fun bitmapInterna(c: TdlClient, fileId: Int, lado: Int, guardar: Boolean): Bitmap? {
         if (guardar) cache.get(fileId)?.let { return it }
         val ruta = rutaArchivo(c, fileId) ?: return null
         val b = limite.withPermit { withContext(Dispatchers.IO) { decodificar(ruta, lado) } }

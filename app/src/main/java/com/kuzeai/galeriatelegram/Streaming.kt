@@ -16,12 +16,15 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Servidor local (solo 127.0.0.1) que deja reproducir un video de Telegram mientras se baja por
- * tramos, en vez de descargarlo entero antes de verlo.
+ * tramos, en vez de descargarlo entero antes de verlo. Cada ~32 MB bajados borra lo que ya pasó,
+ * así el video nunca ocupa mucho disco.
  */
 object Streaming {
     private const val TRAMO = 2 * 1024 * 1024
+    private const val PURGA = 32L * 1024 * 1024
     private val turno = Mutex()
     private val tamanos = ConcurrentHashMap<Int, Long>()
+    private val acumulado = ConcurrentHashMap<Int, Long>()
     private val clave = ByteArray(8).also { SecureRandom().nextBytes(it) }
         .joinToString("") { "%02x".format(it) }
     @Volatile private var servidor: ServerSocket? = null
@@ -32,6 +35,7 @@ object Streaming {
         val total = maxOf(r.result.size, r.result.expectedSize)
         if (total <= 0L) return null
         tamanos[fileId] = total
+        acumulado[fileId] = 0L
         val puerto = iniciar() ?: return null
         return "http://127.0.0.1:$puerto/$clave/$fileId"
     }
@@ -125,6 +129,11 @@ object Streaming {
     /** Baja solo [desde, desde+cuanto) y lo lee del archivo parcial de TDLib. */
     private fun leer(c: TdlClient, fileId: Int, desde: Long, cuanto: Int): ByteArray? = runBlocking {
         turno.withLock {
+            // Entre tramo y tramo no hay descargas en curso: es seguro borrar lo ya reproducido
+            if ((acumulado[fileId] ?: 0L) >= PURGA) {
+                Limpieza.borrarSeguro(c, fileId)
+                acumulado[fileId] = 0L
+            }
             val r = c.downloadFile(
                 fileId = fileId, priority = 32, offset = desde, limit = cuanto.toLong(), synchronous = true
             )
@@ -137,10 +146,12 @@ object Streaming {
             else l.downloadOffset + l.downloadedPrefixSize
             if (desde < ini || desde >= fin) return@withLock null
             val n = minOf(cuanto.toLong(), fin - desde).toInt()
-            RandomAccessFile(l.path, "r").use { raf ->
+            val bytes = RandomAccessFile(l.path, "r").use { raf ->
                 raf.seek(desde)
                 ByteArray(n).also { raf.readFully(it) }
             }
+            acumulado[fileId] = (acumulado[fileId] ?: 0L) + n
+            bytes
         }
     }
 }
