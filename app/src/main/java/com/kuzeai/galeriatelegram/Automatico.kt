@@ -102,7 +102,7 @@ object Automatico {
         val condiciones = Constraints.Builder().setRequiredNetworkType(red(ctx)).build()
         val pedido = OneTimeWorkRequestBuilder<TrabajoSubida>()
             .setConstraints(condiciones)
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_IF_QUOTA_EXCEEDED)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
         WorkManager.getInstance(ctx).enqueueUniqueWork(YA, ExistingWorkPolicy.KEEP, pedido)
     }
