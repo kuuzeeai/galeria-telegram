@@ -442,6 +442,28 @@ fun Galeria(
                     .focusRequester(foco)
             )
         }
+        var refrescando by remember { mutableStateOf(false) }
+        val alRefrescar = rememberCoroutineScope()
+        PullToRefreshBox(
+            isRefreshing = refrescando,
+            onRefresh = {
+                alRefrescar.launch {
+                    refrescando = true
+                    try {
+                        val cl = TelegramAuth.cliente
+                        val canal = if (cl != null) buscarCanalExistente(ctx, cl) ?: 0L else 0L
+                        if (cl != null && canal != 0L) {
+                            val nuevos = cargarItems(canal, cl)
+                            if (nuevos.isNotEmpty()) alCargar(nuevos)
+                        }
+                    } catch (_: Exception) {
+                    } finally {
+                        refrescando = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        ) {
             val cabecera: @Composable () -> Unit = {
                 CabeceraGaleria(
                     subtitulo = if (elementos == null) "Cargando…" else "${elementos.size} elementos",
