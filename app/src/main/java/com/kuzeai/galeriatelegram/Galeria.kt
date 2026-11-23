@@ -332,11 +332,11 @@ private fun CabeceraGaleria(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            FilledTonalIconButton(onClick = alAjustes, modifier = Modifier.size(46.8.dp)) {
+            FilledTonalIconButton(onClick = alAjustes, modifier = Modifier.size(44.46.dp)) {
                 Icon(
                     painterResource(R.drawable.ic_ajustes),
                     contentDescription = "Ajustes",
-                    modifier = Modifier.size(21.6.dp)
+                    modifier = Modifier.size(20.52.dp)
                 )
             }
         }
