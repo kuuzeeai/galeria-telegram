@@ -340,6 +340,57 @@ private fun tiempo(ms: Int): String {
 
 private data class IndicadorGesto(val texto: String, val progreso: Float?)
 
+/** Línea fina de progreso del video: toque o arrastre para adelantar/atrasar (zona táctil ancha). */
+@Composable
+private fun BarraVideo(
+    progreso: Float,
+    alMover: (Float) -> Unit,
+    alSoltar: (Float) -> Unit
+) {
+    val mover by rememberUpdatedState(alMover)
+    val soltar by rememberUpdatedState(alSoltar)
+    var activa by remember { mutableStateOf(false) }
+    val grosor by animateDpAsState(if (activa) 6.dp else 3.dp, label = "grosorBarra")
+    val p by animateFloatAsState(
+        progreso.coerceIn(0f, 1f),
+        animationSpec = if (activa) snap() else tween(250, easing = LinearEasing),
+        label = "progresoBarra"
+    )
+    Box(
+        Modifier.fillMaxWidth().height(44.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val abajo = awaitFirstDown(requireUnconsumed = false)
+                    abajo.consume()
+                    activa = true
+                    val ancho = size.width.toFloat().coerceAtLeast(1f)
+                    var f = (abajo.position.x / ancho).coerceIn(0f, 1f)
+                    mover(f)
+                    try {
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val c = ev.changes.firstOrNull { it.id == abajo.id } ?: break
+                            if (!c.pressed) break
+                            f = (c.position.x / ancho).coerceIn(0f, 1f)
+                            mover(f)
+                            c.consume()
+                        }
+                    } finally {
+                        activa = false
+                        soltar(f)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.fillMaxWidth().height(grosor).background(Color.White.copy(alpha = 0.3f)))
+        Box(
+            Modifier.align(Alignment.CenterStart).fillMaxWidth(p).height(grosor)
+                .background(MaterialTheme.colorScheme.primary)
+        )
+    }
+}
+
 /** Brillo con el que empieza el gesto: el de la ventana si ya se cambió, si no el del sistema. */
 private fun brilloInicial(ventana: Window?, ctx: Context): Float {
     val v = ventana?.attributes?.screenBrightness ?: -1f
@@ -1252,7 +1303,7 @@ internal fun Visor(
         seekTotal += d
         val rango = minOf(duracion, 120_000).toFloat()
         val bruto = seekInicio + seekTotal * rango
-        val holgura = 0.25f * rango
+        val holgura = 0.6f * rango
         seekSalto = when {
             bruto > duracion + holgura && pager.settledPage < lista.lastIndex -> 1
             bruto < -holgura && pager.settledPage > 0 -> -1
@@ -1445,9 +1496,25 @@ internal fun Visor(
             ) {
                 Column(
                     Modifier.fillMaxWidth().navigationBarsPadding()
-                        .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                        .padding(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    if (actual.esVideo && video != null && duracion > 0) {
+                        BarraVideo(
+                            progreso = posicion.toFloat() / duracion,
+                            alMover = { f ->
+                                arrastrando = true
+                                gestoActivo = true
+                                posicion = (f * duracion).toInt()
+                                indicador = IndicadorGesto("${tiempo(posicion)} / ${tiempo(duracion)}", null)
+                            },
+                            alSoltar = { f ->
+                                video?.seekTo((f * duracion).toInt())
+                                arrastrando = false
+                                gestoActivo = false
+                            }
+                        )
+                    }
                     if (false && actual.esVideo && video != null) {
                         Surface(
                             shape = CircleShape,
@@ -1502,7 +1569,7 @@ internal fun Visor(
                     Surface(
                         shape = RoundedCornerShape(36.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
                     ) {
                         val esFavorito = actual.id in favoritos
                         Row(
