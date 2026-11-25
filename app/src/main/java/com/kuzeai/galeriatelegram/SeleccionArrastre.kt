@@ -22,12 +22,16 @@ import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationExceptio
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Selección por arrastre en la cuadrícula: mantén presionada una foto y, sin soltar,
- * desliza el dedo sobre las demás para ir marcándolas. Si llegas al borde de arriba o
- * de abajo de la pantalla, la galería se desplaza sola y sigue marcando.
+ * desliza el dedo: se marcan TODAS las fotos desde la primera hasta donde esté tu dedo
+ * (si vuelves atrás, se desmarcan las que quedan fuera). Si llegas al borde de arriba o
+ * de abajo, la galería se desplaza sola y sigue marcando.
  * Un toque corto o un desplazamiento normal funcionan como siempre.
  */
 @Composable
@@ -37,11 +41,25 @@ internal fun rememberArrastreSeleccion(
     seleccion: Set<Long>,
     alSeleccionar: ((ItemGaleria) -> Unit)?
 ): Modifier {
+    // Mismo orden en que la cuadrícula muestra las fotos (agrupadas por mes)
+    val orden = remember(lista) {
+        lista.groupBy {
+            YearMonth.from(Instant.ofEpochSecond(it.fecha.toLong()).atZone(ZoneId.systemDefault()))
+        }.values.flatten()
+    }
     val mapa = remember(lista) { lista.associateBy { it.id } }
+    val indice = remember(orden) {
+        HashMap<Long, Int>().also { m -> orden.forEachIndexed { i, x -> m[x.id] = i } }
+    }
+    val ordenAct by rememberUpdatedState(orden)
     val mapaAct by rememberUpdatedState(mapa)
+    val indiceAct by rememberUpdatedState(indice)
     val seleccionAct by rememberUpdatedState(seleccion)
     val alSelAct by rememberUpdatedState(alSeleccionar)
-    val visitados = remember { HashSet<Long>() }
+    val base = remember { HashSet<Long>() }       // lo que ya estaba marcado al empezar
+    val aplicados = remember { HashSet<Long>() }  // lo que marcó este arrastre
+    var ancla by remember { mutableFloatStateOf(-1f) }
+    var ultimo by remember { mutableFloatStateOf(-1f) }
     val vibrar = LocalHapticFeedback.current
     var velocidad by remember { mutableFloatStateOf(0f) }
     var dedo by remember { mutableStateOf<Offset?>(null) }
@@ -55,10 +73,31 @@ internal fun rememberArrastreSeleccion(
         return mapaAct[id]
     }
 
-    fun marcarEn(pos: Offset) {
+    /** Marca todo lo que hay entre la primera foto y la que está bajo el dedo. */
+    fun actualizarRango(pos: Offset) {
         val x = itemEn(pos) ?: return
-        if (!visitados.add(x.id)) return
-        if (x.id !in seleccionAct) alSelAct?.invoke(x)
+        val actual = indiceAct[x.id] ?: return
+        if (actual.toFloat() == ultimo) return
+        ultimo = actual.toFloat()
+        val desde = minOf(ancla.toInt(), actual)
+        val hasta = maxOf(ancla.toInt(), actual)
+        val lista2 = ordenAct
+        if (desde < 0 || hasta >= lista2.size) return
+        val deseados = HashSet<Long>()
+        for (i in desde..hasta) deseados.add(lista2[i].id)
+        // Desmarcar las que quedaron fuera del rango
+        for (id in aplicados.toList()) {
+            if (id !in deseados) {
+                aplicados.remove(id)
+                mapaAct[id]?.let { alSelAct?.invoke(it) }
+            }
+        }
+        // Marcar las nuevas
+        for (id in deseados) {
+            if (id !in base && aplicados.add(id)) {
+                mapaAct[id]?.let { alSelAct?.invoke(it) }
+            }
+        }
     }
 
     // Desplazamiento automático mientras el dedo está en el borde
@@ -68,7 +107,7 @@ internal fun rememberArrastreSeleccion(
                 while (true) {
                     withFrameNanos { }
                     estado.scrollBy(v)
-                    dedo?.let { marcarEn(it) }
+                    dedo?.let { actualizarRango(it) }
                 }
             }
         }
@@ -100,9 +139,13 @@ internal fun rememberArrastreSeleccion(
             if (!largo) return@awaitEachGesture
 
             val primero = itemEn(down.position) ?: return@awaitEachGesture
-            visitados.clear()
-            visitados.add(primero.id)
-            alSelAct?.invoke(primero)
+            val idxPrimero = indiceAct[primero.id] ?: return@awaitEachGesture
+            base.clear()
+            base.addAll(seleccionAct)
+            aplicados.clear()
+            ancla = idxPrimero.toFloat()
+            ultimo = -1f
+            actualizarRango(down.position)
             vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
             dedo = down.position
             try {
@@ -112,7 +155,7 @@ internal fun rememberArrastreSeleccion(
                     c.consume()
                     if (!c.pressed) break
                     dedo = c.position
-                    marcarEn(c.position)
+                    actualizarRango(c.position)
                     val alto = size.height.toFloat()
                     velocidad = when {
                         c.position.y > alto - zona ->
