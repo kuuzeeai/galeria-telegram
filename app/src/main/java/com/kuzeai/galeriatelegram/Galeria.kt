@@ -363,15 +363,16 @@ private fun BarraVideo(
                     val abajo = awaitFirstDown(requireUnconsumed = false)
                     abajo.consume()
                     activa = true
-                    val ancho = size.width.toFloat().coerceAtLeast(1f)
-                    var f = (abajo.position.x / ancho).coerceIn(0f, 1f)
+                    val margen = 20.dp.toPx()
+                    val ancho = (size.width.toFloat() - 2 * margen).coerceAtLeast(1f)
+                    var f = ((abajo.position.x - margen) / ancho).coerceIn(0f, 1f)
                     mover(f)
                     try {
                         while (true) {
                             val ev = awaitPointerEvent()
                             val c = ev.changes.firstOrNull { it.id == abajo.id } ?: break
                             if (!c.pressed) break
-                            f = (c.position.x / ancho).coerceIn(0f, 1f)
+                            f = ((c.position.x - margen) / ancho).coerceIn(0f, 1f)
                             mover(f)
                             c.consume()
                         }
@@ -383,11 +384,10 @@ private fun BarraVideo(
             },
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.fillMaxWidth().height(grosor).background(Color.White.copy(alpha = 0.3f)))
-        Box(
-            Modifier.align(Alignment.CenterStart).fillMaxWidth(p).height(grosor)
-                .background(MaterialTheme.colorScheme.primary)
-        )
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(grosor).background(Color.White.copy(alpha = 0.3f)))
+            Box(Modifier.fillMaxWidth(p).height(grosor).background(MaterialTheme.colorScheme.primary))
+        }
     }
 }
 
@@ -993,10 +993,13 @@ private fun PaginaVisor(
     alCompletar: () -> Unit,
     registrar: (Int) -> Unit,
     alDobleToqueVideo: () -> Unit,
+    alSaltoVideo: (Int) -> Unit,
+    tactiles: Boolean,
     gestos: GestosVideo
 ) {
     val gestosActual by rememberUpdatedState(gestos)
     val dobleToqueActual by rememberUpdatedState(alDobleToqueVideo)
+    val saltoActual by rememberUpdatedState(alSaltoVideo)
     var grande by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var chica by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var ruta by remember(item.id) { mutableStateOf<String?>(null) }
@@ -1101,8 +1104,13 @@ private fun PaginaVisor(
                 .pointerInput(item.id) {
                     detectTapGestures(
                         onTap = { alToque() },
-                        onDoubleTap = {
-                            if (item.esVideo && ruta != null) dobleToqueActual()
+                        onDoubleTap = { o ->
+                            if (item.esVideo && ruta != null) {
+                                val frac = o.x / tam.width.coerceAtLeast(1)
+                                if (tactiles && frac < 0.33f) saltoActual(-10_000)
+                                else if (tactiles && frac > 0.67f) saltoActual(10_000)
+                                else dobleToqueActual()
+                            }
                             else if (escala > 1f) { escala = 1f; desp = Offset.Zero } else escala = 2.5f
                         }
                     )
@@ -1133,7 +1141,7 @@ private fun PaginaVisor(
                 }
                 // Solo en video: derecha = volumen, izquierda = brillo, centro = adelantar/atrasar
                 .pointerInput(item.id, activa, ruta != null) {
-                    if (item.esVideo && activa && ruta != null) {
+                    if (tactiles && item.esVideo && activa && ruta != null) {
                         detectarGestosVideo(
                             habilitado = { escala <= 1f },
                             alIniciar = { gestosActual.alIniciar(it) },
@@ -1208,6 +1216,7 @@ internal fun Visor(
 ) {
     val ctx = LocalContext.current
     val horizontal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val tactiles = remember { Reproduccion.tactiles(ctx) }
     val alcance = rememberCoroutineScope()
     val inicial = remember { lista.indexOfFirst { it.id == item.id }.coerceAtLeast(0) }
     val pager = rememberPagerState(initialPage = inicial) { lista.size }
@@ -1246,7 +1255,7 @@ internal fun Visor(
 
     // Al empezar a reproducirse un video los controles bajan; solo suben con un toque
     LaunchedEffect(actual.id, reproduciendo) {
-        if (reproduciendo) controles = false
+        if (reproduciendo && tactiles) controles = false
     }
     // El aviso del gesto se quita un momento después de soltar
     LaunchedEffect(indicador, gestoActivo) {
@@ -1403,6 +1412,18 @@ internal fun Visor(
                                 }
                             }
                         },
+                        alSaltoVideo = { delta ->
+                            val v = video
+                            if (v != null && duracion > 0) {
+                                val destino = (v.currentPosition + delta).coerceIn(0, duracion)
+                                v.seekTo(destino)
+                                posicion = destino
+                                indicador = IndicadorGesto(
+                                    if (delta > 0) "+10 s  ›››" else "‹‹‹  -10 s", null
+                                )
+                            }
+                        },
+                        tactiles = tactiles,
                         gestos = GestosVideo(
                             alIniciar = { gestoIniciar(it) },
                             alMoverVertical = { z, d -> gestoVertical(z, d) },
@@ -1499,7 +1520,7 @@ internal fun Visor(
                         .padding(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    if (actual.esVideo && video != null && duracion > 0) {
+                    if (tactiles && actual.esVideo && video != null && duracion > 0) {
                         BarraVideo(
                             progreso = posicion.toFloat() / duracion,
                             alMover = { f ->
@@ -1515,14 +1536,14 @@ internal fun Visor(
                             }
                         )
                     }
-                    if (false && actual.esVideo && video != null) {
+                    if (!tactiles && actual.esVideo && video != null) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
                         ) {
                             Row(
-                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(onClick = {
@@ -1534,7 +1555,7 @@ internal fun Visor(
                                             v.start(); reproduciendo = true
                                         }
                                     }
-                                }) {
+                                }, modifier = Modifier.size(40.dp)) {
                                     Icon(
                                         painterResource(if (reproduciendo) R.drawable.ic_pausa else R.drawable.ic_play),
                                         contentDescription = if (reproduciendo) "Pausar" else "Reproducir"
@@ -1556,7 +1577,7 @@ internal fun Visor(
                                     silencio = !silencio
                                     val v = if (silencio) 0f else 1f
                                     motor?.setVolume(v, v)
-                                }) {
+                                }, modifier = Modifier.size(40.dp)) {
                                     Icon(
                                         painterResource(if (silencio) R.drawable.ic_silencio else R.drawable.ic_volumen),
                                         contentDescription = "Volumen"
@@ -1573,20 +1594,22 @@ internal fun Visor(
                     ) {
                         val esFavorito = actual.id in favoritos
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = { alFavorito(actual) }) {
+                            IconButton(onClick = { alFavorito(actual) }, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     painterResource(if (esFavorito) R.drawable.ic_corazon_lleno else R.drawable.ic_corazon),
                                     contentDescription = "Favorito",
+                                    modifier = Modifier.size(22.dp),
                                     tint = if (esFavorito) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                             }
                             IconButton(
                                 enabled = tarea == null,
+                                modifier = Modifier.size(40.dp),
                                 onClick = {
                                     val objetivo = actual
                                     alcance.launch {
@@ -1606,13 +1629,14 @@ internal fun Visor(
                                     }
                                 }
                             ) {
-                                Icon(painterResource(R.drawable.ic_descargar), contentDescription = "Descargar")
+                                Icon(painterResource(R.drawable.ic_descargar), contentDescription = "Descargar", modifier = Modifier.size(22.dp))
                             }
-                            IconButton(onClick = { verInfo = true }) {
-                                Icon(painterResource(R.drawable.ic_info), contentDescription = "Información")
+                            IconButton(onClick = { verInfo = true }, modifier = Modifier.size(40.dp)) {
+                                Icon(painterResource(R.drawable.ic_info), contentDescription = "Información", modifier = Modifier.size(22.dp))
                             }
                             IconButton(
                                 enabled = tarea == null,
+                                modifier = Modifier.size(40.dp),
                                 onClick = {
                                     val objetivo = actual
                                     alcance.launch {
@@ -1623,10 +1647,10 @@ internal fun Visor(
                                     }
                                 }
                             ) {
-                                Icon(painterResource(R.drawable.ic_compartir), contentDescription = "Compartir")
+                                Icon(painterResource(R.drawable.ic_compartir), contentDescription = "Compartir", modifier = Modifier.size(22.dp))
                             }
-                            IconButton(enabled = tarea == null, onClick = { porBorrar = actual }) {
-                                Icon(painterResource(R.drawable.ic_borrar), contentDescription = "Eliminar")
+                            IconButton(enabled = tarea == null, onClick = { porBorrar = actual }, modifier = Modifier.size(40.dp)) {
+                                Icon(painterResource(R.drawable.ic_borrar), contentDescription = "Eliminar", modifier = Modifier.size(22.dp))
                             }
                         }
                     }

@@ -2,7 +2,16 @@
 
 package com.kuzeai.galeriatelegram
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,6 +98,14 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
                 PanelCarpetas()
             }
             TarjetaAjuste(
+                titulo = "Reproducción",
+                icono = R.drawable.ic_play,
+                forma = MaterialShapes.Cookie9Sided.toShape(),
+                desplegable = true
+            ) {
+                PanelReproduccion()
+            }
+            TarjetaAjuste(
                 titulo = "Almacenamiento",
                 icono = R.drawable.ic_almacen,
                 forma = MaterialShapes.Sunny.toShape()
@@ -113,9 +130,12 @@ private fun TarjetaAjuste(
     icono: Int,
     forma: Shape,
     tonoFuerte: Boolean = false,
+    desplegable: Boolean = false,
     contenido: @Composable () -> Unit
 ) {
     val c = MaterialTheme.colorScheme
+    var abierto by remember { mutableStateOf(!desplegable) }
+    val giro by animateFloatAsState(if (abierto) 90f else -90f, label = "flecha")
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = if (tonoFuerte) c.primaryContainer else c.surfaceContainerHigh,
@@ -124,9 +144,12 @@ private fun TarjetaAjuste(
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = if (desplegable) Arrangement.Top else Arrangement.spacedBy(16.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = if (desplegable) Modifier.fillMaxWidth().clickable { abierto = !abierto } else Modifier
+            ) {
                 Box(
                     Modifier.size(52.dp).background(
                         if (tonoFuerte) c.primary else c.secondaryContainer, forma
@@ -144,8 +167,24 @@ private fun TarjetaAjuste(
                     style = MaterialTheme.typography.titleLargeEmphasized,
                     modifier = Modifier.padding(start = 16.dp)
                 )
+                if (desplegable) {
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        painterResource(R.drawable.ic_atras), null,
+                        Modifier.size(24.dp).graphicsLayer { rotationZ = giro }
+                    )
+                }
             }
-            contenido()
+            if (desplegable) {
+                AnimatedVisibility(visible = abierto) {
+                    Column(
+                        modifier = Modifier.padding(top = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) { contenido() }
+                }
+            } else {
+                contenido()
+            }
         }
     }
 }
