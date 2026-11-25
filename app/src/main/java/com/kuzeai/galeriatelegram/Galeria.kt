@@ -110,7 +110,9 @@ class ItemGaleria(
     val miniId: Int?,
     val archivoId: Int,
     val fecha: Int,
-    val mini: ByteArray?
+    val mini: ByteArray?,
+    /** true si la foto es vertical según su miniatura de Telegram; null si no se sabe. */
+    val vertical: Boolean? = null
 )
 
 private val EXT_IMG = listOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp")
@@ -270,10 +272,13 @@ internal suspend fun cargarItems(canal: Long, c: TdlClient): List<ItemGaleria> {
                 val vid = d.mimeType.startsWith("video/") || ext in EXT_VID
                 val img = d.mimeType.startsWith("image/") || ext in EXT_IMG
                 if (vid || img) {
+                    val an = d.thumbnail?.width ?: d.minithumbnail?.width ?: 0
+                    val al = d.thumbnail?.height ?: d.minithumbnail?.height ?: 0
                     lista.add(
                         ItemGaleria(
                             m.id, d.fileName, vid, d.thumbnail?.file?.id,
-                            d.document.id, m.date, d.minithumbnail?.data
+                            d.document.id, m.date, d.minithumbnail?.data,
+                            if (an > 0 && al > 0) al > an else null
                         )
                     )
                 }
@@ -716,12 +721,19 @@ internal fun Cuadricula(
     }
 }
 
-/** 5 fotos (sin videos) que cambian cada día: primero las de hace casi un año o más, y si faltan, otras. */
+/**
+ * 5 fotos (sin videos) que cambian cada día: primero las verticales y, dentro de ellas, las de hace
+ * casi un año o más. Si hay pocas verticales, se completan con las demás para no dejar el carrusel corto.
+ */
 private fun elegirDelDia(lista: List<ItemGaleria>): List<ItemGaleria> {
     val limite = System.currentTimeMillis() / 1000 - 330L * 24 * 3600
     val azar = Random(LocalDate.now().toEpochDay())
-    val (viejos, nuevos) = lista.filter { !it.esVideo }.partition { it.fecha <= limite }
-    return (viejos.shuffled(azar) + nuevos.shuffled(azar)).take(5)
+    fun ordenar(fotos: List<ItemGaleria>): List<ItemGaleria> {
+        val (viejos, nuevos) = fotos.partition { it.fecha <= limite }
+        return viejos.shuffled(azar) + nuevos.shuffled(azar)
+    }
+    val (verticales, otras) = lista.filter { !it.esVideo }.partition { it.vertical == true }
+    return (ordenar(verticales) + ordenar(otras)).take(5)
 }
 
 @Composable
