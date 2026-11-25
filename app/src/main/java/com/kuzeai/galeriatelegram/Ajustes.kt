@@ -68,9 +68,6 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             TarjetaAjuste(
-                titulo = "Tu cuenta",
-                icono = R.drawable.ic_enviar,
-                forma = MaterialShapes.Cookie12Sided.toShape(),
                 tonoFuerte = true
             ) {
                 PerfilCuenta()
@@ -145,9 +142,9 @@ private fun SubSeccion(titulo: String, contenido: @Composable () -> Unit) {
 
 @Composable
 private fun TarjetaAjuste(
-    titulo: String,
-    icono: Int,
-    forma: Shape,
+    titulo: String? = null,
+    icono: Int? = null,
+    forma: Shape = MaterialShapes.Cookie12Sided.toShape(),
     tonoFuerte: Boolean = false,
     desplegable: Boolean = false,
     contenido: @Composable () -> Unit
@@ -165,33 +162,35 @@ private fun TarjetaAjuste(
             modifier = Modifier.padding(24.dp),
             verticalArrangement = if (desplegable) Arrangement.Top else Arrangement.spacedBy(16.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = if (desplegable) Modifier.fillMaxWidth().clickable { abierto = !abierto } else Modifier
-            ) {
-                Box(
-                    Modifier.size(52.dp).background(
-                        if (tonoFuerte) c.primary else c.secondaryContainer, forma
-                    ),
-                    contentAlignment = Alignment.Center
+            if (titulo != null && icono != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = if (desplegable) Modifier.fillMaxWidth().clickable { abierto = !abierto } else Modifier
                 ) {
-                    Icon(
-                        painterResource(icono), null,
-                        Modifier.size(26.dp),
-                        tint = if (tonoFuerte) c.onPrimary else c.onSecondaryContainer
+                    Box(
+                        Modifier.size(52.dp).background(
+                            if (tonoFuerte) c.primary else c.secondaryContainer, forma
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painterResource(icono), null,
+                            Modifier.size(26.dp),
+                            tint = if (tonoFuerte) c.onPrimary else c.onSecondaryContainer
+                        )
+                    }
+                    Text(
+                        titulo,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        modifier = Modifier.padding(start = 16.dp)
                     )
-                }
-                Text(
-                    titulo,
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                    modifier = Modifier.padding(start = 16.dp)
-                )
-                if (desplegable) {
-                    Spacer(Modifier.weight(1f))
-                    Icon(
-                        painterResource(R.drawable.ic_atras), null,
-                        Modifier.size(24.dp).graphicsLayer { rotationZ = giro }
-                    )
+                    if (desplegable) {
+                        Spacer(Modifier.weight(1f))
+                        Icon(
+                            painterResource(R.drawable.ic_atras), null,
+                            Modifier.size(24.dp).graphicsLayer { rotationZ = giro }
+                        )
+                    }
                 }
             }
             if (desplegable) {
