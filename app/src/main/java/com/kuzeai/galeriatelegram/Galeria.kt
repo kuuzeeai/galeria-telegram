@@ -1688,8 +1688,8 @@ internal fun Visor(
                                 Icon(painterResource(R.drawable.ic_descargar), contentDescription = "Descargar", modifier = Modifier.size(22.dp))
                             }
                             IconButton(
-                                enabled = tarea == null && !actual.esVideo,
-                                onClick = { editando = actual },
+                                enabled = tarea == null,
+                                onClick = { if (actual.esVideo) { video?.pause(); reproduciendo = false }; editando = actual },
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Icon(painterResource(R.drawable.ic_editar), contentDescription = "Editar", modifier = Modifier.size(22.dp))
@@ -1840,7 +1840,7 @@ internal fun Visor(
     }
 
     editando?.let { objetivo ->
-        EditorFoto(item = objetivo, cerrar = { editando = null })
+        if (objetivo.esVideo) EditorVideo(item = objetivo, cerrar = { editando = null }) else EditorFoto(item = objetivo, cerrar = { editando = null })
     }
 
     if (verInfo) {
