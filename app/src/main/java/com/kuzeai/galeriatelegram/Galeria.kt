@@ -660,9 +660,11 @@ internal fun Cuadricula(
     alTocar: (ItemGaleria) -> Unit
 ) {
     val grupos = remember(lista) { lista.groupBy { nombreMes(it.fecha) } }
+    val arrastre = rememberArrastreSeleccion(lista, estado, seleccion, alSeleccionar)
     LazyVerticalGrid(
         state = estado,
         columns = GridCells.Fixed(4),
+        modifier = arrastre,
         contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 4.dp, bottom = 140.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -705,7 +707,7 @@ internal fun Cuadricula(
                     x, x.id in favoritos, Modifier.animateItem(),
                     seleccionado = x.id in seleccion,
                     modoSeleccion = seleccion.isNotEmpty(),
-                    alMantener = if (alSeleccionar != null) ({ alSeleccionar(x) }) else null
+                    alMantener = null
                 ) {
                     if (seleccion.isNotEmpty() && alSeleccionar != null) alSeleccionar(x) else alTocar(x)
                 }

@@ -80,7 +80,7 @@ internal fun CuadriculaSeleccionable(
             favoritos = favoritos,
             cabecera = cabecera,
             seleccion = ids,
-            alSeleccionar = { x -> marcados = if (x.id in ids) ids - x.id else ids + x.id },
+            alSeleccionar = { x -> marcados = if (x.id in marcados) marcados - x.id else marcados + x.id },
             alTocar = alTocar
         )
         if (ids.isNotEmpty()) {
