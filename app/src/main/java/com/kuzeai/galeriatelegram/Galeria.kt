@@ -158,6 +158,36 @@ object Miniaturas {
         return b
     }
 
+    private fun leerOrientacion(ruta: String): Int = try {
+        android.media.ExifInterface(ruta).getAttributeInt(
+            android.media.ExifInterface.TAG_ORIENTATION,
+            android.media.ExifInterface.ORIENTATION_NORMAL
+        )
+    } catch (e: Exception) {
+        android.media.ExifInterface.ORIENTATION_NORMAL
+    }
+
+    private fun aplicarOrientacion(b: Bitmap, orientacion: Int): Bitmap {
+        val m = android.graphics.Matrix()
+        when (orientacion) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+            android.media.ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+            android.media.ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+            else -> return b
+        }
+        val r = try {
+            Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
+        } catch (e: OutOfMemoryError) {
+            return b
+        }
+        if (r !== b) b.recycle()
+        return r
+    }
+
     private fun decodificar(ruta: String, lado: Int, ajustar: Boolean = false): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(ruta, o)
@@ -167,7 +197,9 @@ object Miniaturas {
             inSampleSize = s
             if (ajustar) inPreferredConfig = Bitmap.Config.RGB_565
         }
-        val b = BitmapFactory.decodeFile(ruta, o2) ?: return null
+        val crudo = BitmapFactory.decodeFile(ruta, o2) ?: return null
+        // BitmapFactory ignora la orientación EXIF: hay que aplicarla a mano
+        val b = aplicarOrientacion(crudo, leerOrientacion(ruta))
         if (!ajustar) return b
         // Miniatura de cuadrícula: se reduce al tamaño exacto de la celda (nunca se agranda)
         val menor = minOf(b.width, b.height)
