@@ -73,14 +73,7 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
                 forma = MaterialShapes.Cookie12Sided.toShape(),
                 tonoFuerte = true
             ) {
-                Text(
-                    "¡Conectado a Telegram!",
-                    style = MaterialTheme.typography.headlineSmallEmphasized
-                )
-                Text(
-                    "Tus archivos se guardan en tu canal privado.",
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                PerfilCuenta()
             }
             TarjetaAjuste(
                 titulo = "Copia de seguridad",

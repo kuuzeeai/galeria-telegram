@@ -273,11 +273,16 @@ private fun DetalleAlbum(
                     )
                 }
             } else {
-                Cuadricula(
+                CuadriculaSeleccionable(
                     lista = lista,
                     estado = estado,
                     conCarrusel = false,
-                    favoritos = favoritos
+                    favoritos = favoritos,
+                    elementos = elementos,
+                    alCargar = alCargar,
+                    albumes = albumes,
+                    guardarAlbumes = guardarAlbumes,
+                    albumActual = nombre
                 ) { navegables = lista; abierto = it }
             }
         }

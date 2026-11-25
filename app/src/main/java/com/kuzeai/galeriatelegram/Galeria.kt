@@ -608,11 +608,15 @@ fun Galeria(
                         }
                     }
                 } else {
-                    Cuadricula(
+                    CuadriculaSeleccionable(
                         lista = visibles,
                         estado = cuadricula,
                         conCarrusel = filtro == 0 && texto.isBlank() && visibles.size >= 3,
                         favoritos = favoritos,
+                        elementos = elementos,
+                        alCargar = alCargar,
+                        albumes = albumes,
+                        guardarAlbumes = guardarAlbumes,
                         cabecera = cabecera
                     ) { navegables = visibles; abierto = it }
                 }
@@ -651,6 +655,8 @@ internal fun Cuadricula(
     conCarrusel: Boolean,
     favoritos: Set<Long>,
     cabecera: (@Composable () -> Unit)? = null,
+    seleccion: Set<Long> = emptySet(),
+    alSeleccionar: ((ItemGaleria) -> Unit)? = null,
     alTocar: (ItemGaleria) -> Unit
 ) {
     val grupos = remember(lista) { lista.groupBy { nombreMes(it.fecha) } }
@@ -695,7 +701,14 @@ internal fun Cuadricula(
                 }
             }
             items(items, key = { x -> x.id }) { x ->
-                Celda(x, x.id in favoritos, Modifier.animateItem()) { alTocar(x) }
+                Celda(
+                    x, x.id in favoritos, Modifier.animateItem(),
+                    seleccionado = x.id in seleccion,
+                    modoSeleccion = seleccion.isNotEmpty(),
+                    alMantener = if (alSeleccionar != null) ({ alSeleccionar(x) }) else null
+                ) {
+                    if (seleccion.isNotEmpty() && alSeleccionar != null) alSeleccionar(x) else alTocar(x)
+                }
             }
         }
     }
@@ -831,27 +844,45 @@ private fun ImagenGrande(item: ItemGaleria, modifier: Modifier) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+private fun Celda(
+    item: ItemGaleria,
+    favorito: Boolean,
+    modifier: Modifier,
+    seleccionado: Boolean = false,
+    modoSeleccion: Boolean = false,
+    alMantener: (() -> Unit)? = null,
+    alTocar: () -> Unit
+) {
     val fuente = remember { MutableInteractionSource() }
     val presionado by fuente.collectIsPressedAsState()
     val esc = animateFloatAsState(
         if (presionado) 0.92f else 1f,
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "esc"
     )
+    val escSel by animateFloatAsState(
+        if (seleccionado) 0.86f else 1f,
+        spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "escSel"
+    )
     val radio by animateDpAsState(
-        if (presionado) 32.dp else 16.dp,
+        if (presionado) 32.dp else if (seleccionado) 28.dp else 16.dp,
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "radio"
     )
     Box(
         modifier.aspectRatio(1f)
             .graphicsLayer {
-                scaleX = esc.value
-                scaleY = esc.value
+                scaleX = esc.value * escSel
+                scaleY = esc.value * escSel
             }
             .clip(RoundedCornerShape(radio))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(interactionSource = fuente, indication = null, onClick = alTocar)
+            .combinedClickable(
+                interactionSource = fuente,
+                indication = null,
+                onLongClick = alMantener,
+                onClick = alTocar
+            )
     ) {
         // 4 columnas: la miniatura se pide del tamaño real de la celda en esta pantalla
         val lado = (LocalConfiguration.current.screenWidthDp *
@@ -866,6 +897,25 @@ private fun Celda(item: ItemGaleria, favorito: Boolean, modifier: Modifier, alTo
                 Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp),
                 tint = Color.White
             )
+        }
+        if (modoSeleccion) {
+            Box(
+                Modifier.align(Alignment.TopStart).padding(8.dp).size(22.dp)
+                    .background(
+                        if (seleccionado) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.25f),
+                        CircleShape
+                    )
+                    .then(if (seleccionado) Modifier else Modifier.border(1.5.dp, Color.White, CircleShape)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (seleccionado) {
+                    Icon(
+                        painterResource(R.drawable.ic_check), null,
+                        Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
         }
     }
 }
@@ -929,7 +979,7 @@ private fun mimeDe(item: ItemGaleria): String {
 }
 
 /** Copia el archivo de Telegram a la galería del teléfono (Pictures/TeleGalería o Movies/TeleGalería). */
-private suspend fun guardarEnTelefono(ctx: Context, item: ItemGaleria, alAvance: (Float) -> Unit): Boolean {
+internal suspend fun guardarEnTelefono(ctx: Context, item: ItemGaleria, alAvance: (Float) -> Unit): Boolean {
     if (Build.VERSION.SDK_INT < 29) return false
     val c = TelegramAuth.cliente ?: return false
     val ruta = bajarArchivo(c, item.archivoId) { alAvance(it * 0.9f) } ?: return false
@@ -997,6 +1047,8 @@ private fun PaginaVisor(
     tactiles: Boolean,
     gestos: GestosVideo
 ) {
+    val ctxPagina = LocalContext.current
+    val automatica = remember { Reproduccion.automatica(ctxPagina) }
     val gestosActual by rememberUpdatedState(gestos)
     val dobleToqueActual by rememberUpdatedState(alDobleToqueVideo)
     val saltoActual by rememberUpdatedState(alSaltoVideo)
@@ -1080,7 +1132,7 @@ private fun PaginaVisor(
                                 setVideoPath(r)
                                 setOnPreparedListener { mp ->
                                     fijarMotor(mp)
-                                    start()
+                                    if (automatica) start() else seekTo(1)
                                 }
                                 setOnCompletionListener { alCompletar() }
                                 fijarVideo(this)
@@ -1239,6 +1291,9 @@ internal fun Visor(
     var arrastrando by remember(actual.id) { mutableStateOf(false) }
     var silencio by remember(actual.id) { mutableStateOf(false) }
     val vistos = remember { HashSet<Int>() }
+    val automatica = remember { Reproduccion.automatica(ctx) }
+    var yaInicio by remember(actual.id) { mutableStateOf(false) }
+    LaunchedEffect(actual.id, reproduciendo) { if (reproduciendo) yaInicio = true }
 
     // Gestos del video (volumen / brillo / adelantar)
     val audio = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -1655,6 +1710,26 @@ internal fun Visor(
                         }
                     }
                     }
+                }
+            }
+
+            // Con la reproducción automática desactivada: botón grande para iniciar el video
+            if (!automatica && actual.esVideo && video != null && !yaInicio && !reproduciendo) {
+                Box(
+                    Modifier.align(Alignment.Center).size(76.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .clickable {
+                            video?.start()
+                            reproduciendo = true
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_play), contentDescription = "Reproducir",
+                        modifier = Modifier.size(36.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 }
             }
 

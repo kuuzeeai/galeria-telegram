@@ -63,11 +63,15 @@ fun PantallaFavoritos(
                     }
                 }
             } else {
-                Cuadricula(
+                CuadriculaSeleccionable(
                     lista = lista,
                     estado = estado,
                     conCarrusel = false,
                     favoritos = favoritos,
+                    elementos = elementos,
+                    alCargar = alCargar,
+                    albumes = albumes,
+                    guardarAlbumes = guardarAlbumes,
                     cabecera = cabecera
                 ) { navegables = lista; abierto = it }
             }
