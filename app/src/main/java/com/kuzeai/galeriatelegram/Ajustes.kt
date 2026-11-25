@@ -85,22 +85,17 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
             TarjetaAjuste(
                 titulo = "Copia de seguridad",
                 icono = R.drawable.ic_nube,
-                forma = MaterialShapes.Cookie9Sided.toShape()
+                forma = MaterialShapes.Cookie9Sided.toShape(),
+                desplegable = true
             ) {
                 PanelSubida()
                 PanelAutomatico()
-            }
-            TarjetaAjuste(
-                titulo = "Carpetas del dispositivo",
-                icono = R.drawable.ic_galeria,
-                forma = MaterialShapes.Cookie12Sided.toShape()
-            ) {
-                PanelCarpetas()
+                SubSeccion("Descargar todo") { PanelRespaldo() }
             }
             TarjetaAjuste(
                 titulo = "Reproducción",
                 icono = R.drawable.ic_play,
-                forma = MaterialShapes.Cookie9Sided.toShape(),
+                forma = MaterialShapes.Cookie12Sided.toShape(),
                 desplegable = true
             ) {
                 PanelReproduccion()
@@ -108,17 +103,48 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
             TarjetaAjuste(
                 titulo = "Almacenamiento",
                 icono = R.drawable.ic_almacen,
-                forma = MaterialShapes.Sunny.toShape()
+                forma = MaterialShapes.Sunny.toShape(),
+                desplegable = true
             ) {
+                BarraAlmacenamiento()
                 BotonLimpiar()
                 PanelLiberar()
+                SubSeccion("Carpetas del dispositivo") { PanelCarpetas() }
             }
-            TarjetaAjuste(
-                titulo = "Descargar todo",
-                icono = R.drawable.ic_descargar,
-                forma = MaterialShapes.Cookie9Sided.toShape()
+        }
+    }
+}
+
+/** Sección plegable dentro de una burbuja de ajustes. */
+@Composable
+private fun SubSeccion(titulo: String, contenido: @Composable () -> Unit) {
+    var abierta by remember { mutableStateOf(false) }
+    val giro by animateFloatAsState(if (abierta) 90f else -90f, label = "flechaSub")
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { abierta = !abierta },
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                PanelRespaldo()
+                Text(
+                    titulo,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    painterResource(R.drawable.ic_atras), null,
+                    Modifier.size(24.dp).graphicsLayer { rotationZ = giro }
+                )
+            }
+            AnimatedVisibility(visible = abierta) {
+                Column(
+                    modifier = Modifier.padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) { contenido() }
             }
         }
     }

@@ -31,6 +31,7 @@ fun BotonLimpiar() {
                 alcance.launch {
                     val ok = Limpieza.todo()
                     resultado = if (ok) "Caché limpia. Ya puedes cerrar la app." else "No se pudo limpiar"
+                    Liberar.cambios.intValue++
                     trabajando = false
                 }
             },

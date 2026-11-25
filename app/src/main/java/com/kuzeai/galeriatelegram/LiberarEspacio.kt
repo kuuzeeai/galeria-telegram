@@ -39,6 +39,9 @@ class Candidato(val uri: Uri, val bytes: Long)
 object Liberar {
     const val TANDA = 300
 
+    /** Sube cuando cambia el espacio (borrado o limpieza) para que la barra se actualice. */
+    val cambios = androidx.compose.runtime.mutableIntStateOf(0)
+
     private fun idsSubidos(ctx: Context): Set<Long> {
         val f = File(ctx.filesDir, "subidos.txt")
         if (!f.exists()) return emptySet()
@@ -92,6 +95,7 @@ fun PanelLiberar() {
             "Listo: se liberaron " + Formatter.formatShortFileSize(ctx, lote.sumOf { it.bytes }) +
                 " (" + lote.size + " archivos). Si quedan más, pulsa otra vez."
         } else "No se borró nada."
+        Liberar.cambios.intValue++
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(
