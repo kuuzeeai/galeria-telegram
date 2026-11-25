@@ -150,7 +150,6 @@ private fun TarjetaAjuste(
 ) {
     val c = MaterialTheme.colorScheme
     var abierto by remember { mutableStateOf(!desplegable) }
-    val giro by animateFloatAsState(if (abierto) 90f else -90f, label = "flecha")
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = if (tonoFuerte) c.primaryContainer else c.surfaceContainerHigh,
@@ -183,13 +182,6 @@ private fun TarjetaAjuste(
                         style = MaterialTheme.typography.titleLargeEmphasized,
                         modifier = Modifier.padding(start = 16.dp)
                     )
-                    if (desplegable) {
-                        Spacer(Modifier.weight(1f))
-                        Icon(
-                            painterResource(R.drawable.ic_atras), null,
-                            Modifier.size(24.dp).graphicsLayer { rotationZ = giro }
-                        )
-                    }
                 }
             }
             if (desplegable) {

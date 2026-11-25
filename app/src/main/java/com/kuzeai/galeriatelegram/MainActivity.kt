@@ -158,6 +158,8 @@ fun Pantalla() {
     var pestana by rememberSaveable { mutableIntStateOf(0) }
     var verAjustes by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = verAjustes) { verAjustes = false }
+    // Desde Álbumes o Favoritos, "atrás" vuelve a la Galería; desde la Galería sale de la app
+    BackHandler(enabled = !verAjustes && pestana != 0) { pestana = 0 }
     var busqueda by rememberSaveable { mutableStateOf(false) }
     var elementos by remember { mutableStateOf<List<ItemGaleria>?>(null) }
     val cuadricula = rememberLazyGridState()
