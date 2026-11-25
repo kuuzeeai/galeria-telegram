@@ -144,12 +144,12 @@ internal fun PerfilCuenta() {
         }
     }
     Text(
-        "Tus archivos se guardan en tu canal privado.",
-        style = MaterialTheme.typography.bodyLarge
-    )
-    Text(
         uso?.let { "Espacio ocupado en tu canal: " + Formatter.formatShortFileSize(ctx, it) }
             ?: "Calculando espacio ocupado…",
         style = MaterialTheme.typography.titleMedium
+    )
+    Text(
+        "Tus archivos se guardan en tu canal privado.",
+        style = MaterialTheme.typography.bodyLarge
     )
 }

@@ -49,7 +49,6 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
     Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
             title = { Text("Ajustes", style = MaterialTheme.typography.headlineLargeEmphasized) },
-            subtitle = { Text("Conectado a Telegram") },
             navigationIcon = {
                 FilledTonalIconButton(
                     onClick = alVolver,
