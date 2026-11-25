@@ -1276,6 +1276,7 @@ internal fun Visor(
     var zoomActivo by remember { mutableStateOf(false) }
     var controles by remember { mutableStateOf(true) }
     var verInfo by remember { mutableStateOf(false) }
+    var editando by remember { mutableStateOf<ItemGaleria?>(null) }
     var menu by remember { mutableStateOf(false) }
     var girar by remember { mutableStateOf(false) }
     var porBorrar by remember { mutableStateOf<ItemGaleria?>(null) }
@@ -1686,8 +1687,12 @@ internal fun Visor(
                             ) {
                                 Icon(painterResource(R.drawable.ic_descargar), contentDescription = "Descargar", modifier = Modifier.size(22.dp))
                             }
-                            IconButton(onClick = { verInfo = true }, modifier = Modifier.size(40.dp)) {
-                                Icon(painterResource(R.drawable.ic_info), contentDescription = "Información", modifier = Modifier.size(22.dp))
+                            IconButton(
+                                enabled = tarea == null && !actual.esVideo,
+                                onClick = { editando = actual },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(painterResource(R.drawable.ic_editar), contentDescription = "Editar", modifier = Modifier.size(22.dp))
                             }
                             IconButton(
                                 enabled = tarea == null,
@@ -1832,6 +1837,10 @@ internal fun Visor(
             },
             dismissButton = { TextButton(onClick = { verCarpetas = false }) { Text("Cerrar") } }
         )
+    }
+
+    editando?.let { objetivo ->
+        EditorFoto(item = objetivo, cerrar = { editando = null })
     }
 
     if (verInfo) {
