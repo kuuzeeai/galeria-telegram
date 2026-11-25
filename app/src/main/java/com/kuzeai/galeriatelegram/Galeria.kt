@@ -1548,13 +1548,24 @@ internal fun Visor(
                                 IconButton(onClick = { menu = true }) {
                                     Icon(painterResource(R.drawable.ic_mas), contentDescription = "Más")
                                 }
-                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(
+                                MenuVisorExpresivo(menu, { menu = false }) {
+                                    ItemMenuExpresivo(
                                         text = { Text("Agregar al álbum") },
                                         leadingIcon = { Icon(painterResource(R.drawable.ic_almacen), null) },
                                         onClick = { menu = false; verCarpetas = true }
                                     )
-                                    DropdownMenuItem(
+                                    if (!actual.esVideo) {
+                                        ItemMenuExpresivo(
+                                            text = { Text("Fondo de pantalla") },
+                                            leadingIcon = { Icon(painterResource(R.drawable.ic_galeria), null) },
+                                            onClick = {
+                                                menu = false
+                                                val objetivo = actual
+                                                alcance.launch { ponerFondoDePantalla(ctx, objetivo) }
+                                            }
+                                        )
+                                    }
+                                    ItemMenuExpresivo(
                                         text = { Text("Información") },
                                         leadingIcon = { Icon(painterResource(R.drawable.ic_info), null) },
                                         onClick = { menu = false; verInfo = true }
