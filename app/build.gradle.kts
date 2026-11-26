@@ -1,62 +1,88 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
-    namespace = "com.kuzeai.biblia"
-    compileSdk = 35
+    namespace = "com.kuzeai.galeriatelegram"
+    compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.kuzeai.biblia"
-        minSdk = 24
-        targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        applicationId = "com.kuzeai.galeriatelegram"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 3
+        versionName = "0.3"
+
+        val apiId = System.getenv("TG_API_ID")?.trim()?.toIntOrNull() ?: 0
+        val apiHash = System.getenv("TG_API_HASH")?.trim() ?: ""
+        buildConfigField("int", "TG_API_ID", apiId.toString())
+        buildConfigField("String", "TG_API_HASH", "\"$apiHash\"")
+        ndk { abiFilters += "arm64-v8a" }
     }
 
-    signingConfigs {
-        create("biblia") {
-            // Si hay una llave en secretos (KEYSTORE_PATH y KEYSTORE_PASS) se usa esa;
-            // si no, se usa app/biblia.jks como hasta ahora (la misma firma, para poder actualizar).
-            val rutaLlave = System.getenv("KEYSTORE_PATH")
-            val claveLlave = System.getenv("KEYSTORE_PASS")
-            if (!rutaLlave.isNullOrEmpty() && !claveLlave.isNullOrEmpty()) {
-                storeFile = file(rutaLlave)
-                storePassword = claveLlave
-                keyPassword = claveLlave
-            } else {
-                storeFile = file("biblia.jks")
-                storePassword = "biblia1234"
-                keyPassword = "biblia1234"
-            }
-            keyAlias = "biblia"
-        }
+    buildFeatures {
+        compose = true
+        buildConfig = true
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("biblia")
+        getByName("debug") {
+            isDebuggable = false
         }
-        release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("biblia")
+        // Versión ligera: R8 quita código y recursos que no se usan (el APK pesa bastante menos)
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android.txt"),
+                "proguard-rules.pro"
+            )
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.compose.material3:material3:1.5.0")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("dev.g000sha256:tdl-coroutines:18.0.0")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("androidx.media3:media3-transformer:1.10.1")
+    implementation("androidx.media3:media3-effect:1.10.1")
+    implementation("androidx.media3:media3-exoplayer:1.10.1")
+    implementation("androidx.media3:media3-common:1.10.1")
+}
+
+android {
+    val ruta = System.getenv("KEYSTORE_PATH")
+    if (ruta != null) {
+        signingConfigs {
+            create("fijo") {
+                storeFile = file(ruta)
+                storePassword = System.getenv("KEYSTORE_PASS")
+                keyAlias = "galeria"
+                keyPassword = System.getenv("KEYSTORE_PASS")
+            }
+        }
+        buildTypes {
+            getByName("debug") {
+                signingConfig = signingConfigs.getByName("fijo")
+            }
+            getByName("release") {
+                signingConfig = signingConfigs.getByName("fijo")
+            }
+        }
+    }
 }
