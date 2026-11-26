@@ -1,13 +1,15 @@
 package com.kuzeai.galeriatelegram
 
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -49,9 +51,11 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -132,7 +136,7 @@ private fun subtitulo(e: TelegramAuth.Estado): String = when (e) {
 
 /** Cada pestaña queda siempre lista; al cambiar solo se desvanece la nueva por encima de la anterior. */
 @Composable
-private fun CapaPestana(activa: Boolean, contenido: @Composable () -> Unit) {
+private fun CapaPestana(activa: Boolean, atras: Float = 0f, contenido: @Composable () -> Unit) {
     val t = animateFloatAsState(if (activa) 1f else 0f, tween(220), label = "capa")
     val fondo = MaterialTheme.colorScheme.surface
     Box(
@@ -140,6 +144,12 @@ private fun CapaPestana(activa: Boolean, contenido: @Composable () -> Unit) {
             .zIndex(if (activa) 1f else 0f)
             .graphicsLayer {
                 alpha = if (activa) t.value else if (t.value > 0f) 1f else 0f
+                // Gesto atrás con vista previa: la pantalla se encoge mientras arrastras
+                if (activa && atras > 0f) {
+                    val e = 1f - 0.08f * atras
+                    scaleX = e
+                    scaleY = e
+                }
             }
             .background(fondo)
             .pointerInput(Unit) {}
@@ -157,9 +167,19 @@ fun Pantalla() {
     // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Favoritos; Ajustes se abre desde la Galería
     var pestana by rememberSaveable { mutableIntStateOf(0) }
     var verAjustes by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = verAjustes) { verAjustes = false }
-    // Desde Álbumes o Favoritos, "atrás" vuelve a la Galería; desde la Galería sale de la app
-    BackHandler(enabled = !verAjustes && pestana != 0) { pestana = 0 }
+    // Atrás con vista previa: desde Ajustes vuelve a donde estabas; desde Álbumes o Favoritos
+    // vuelve a la Galería; desde la Galería sale de la app
+    var progresoAtras by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(enabled = verAjustes || pestana != 0) { eventos ->
+        try {
+            eventos.collect { progresoAtras = it.progress }
+            if (verAjustes) { verAjustes = false } else { pestana = 0 }
+        } catch (e: CancellationException) {
+            // El gesto se canceló: la pantalla vuelve a su tamaño
+        } finally {
+            progresoAtras = 0f
+        }
+    }
     var busqueda by rememberSaveable { mutableStateOf(false) }
     var elementos by remember { mutableStateOf<List<ItemGaleria>?>(null) }
     val cuadricula = rememberLazyGridState()
@@ -173,6 +193,43 @@ fun Pantalla() {
         albumes = nuevo
         Carpetas.guardar(ctx, nuevo)
     }
+    val aplicarRestaurado = { datos: DatosGuardados ->
+        val junto = RespaldoDatos.fusionar(favoritos, albumes, datos)
+        favoritos = junto.favoritos
+        Favoritos.guardar(ctx, junto.favoritos)
+        guardarAlbumes(junto.albumes)
+    }
+
+    // Teléfono nuevo: al iniciar sesión se buscan los favoritos y álbumes guardados en tu canal.
+    // Hasta que eso termine bien, no se sube ninguna copia (para no pisar la que ya existe).
+    var datosListos by remember { mutableStateOf(false) }
+    LaunchedEffect(estado) {
+        if (estado !is TelegramAuth.Estado.Listo) return@LaunchedEffect
+        val prefs = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("datos_restaurados", false) || favoritos.isNotEmpty() || albumes.isNotEmpty()) {
+            prefs.edit().putBoolean("datos_restaurados", true).apply()
+            datosListos = true
+            return@LaunchedEffect
+        }
+        when (val r = RespaldoDatos.restaurar(ctx)) {
+            is RespaldoDatos.Resultado.Hallado -> {
+                aplicarRestaurado(r.datos)
+                prefs.edit().putBoolean("datos_restaurados", true).apply()
+                datosListos = true
+            }
+            is RespaldoDatos.Resultado.NoHay -> {
+                prefs.edit().putBoolean("datos_restaurados", true).apply()
+                datosListos = true
+            }
+            is RespaldoDatos.Resultado.Fallo -> {}
+        }
+    }
+    // Cada cambio en favoritos o álbumes se guarda en tu canal a los 20 segundos
+    LaunchedEffect(favoritos, albumes, datosListos) {
+        if (!datosListos) return@LaunchedEffect
+        delay(20_000)
+        RespaldoDatos.subir(ctx, favoritos, albumes)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -180,7 +237,7 @@ fun Pantalla() {
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
             if (estado is TelegramAuth.Estado.Listo) {
-                CapaPestana(!verAjustes && pestana == 0) {
+                CapaPestana(!verAjustes && pestana == 0, progresoAtras) {
                     Galeria(
                         modifier = Modifier.fillMaxSize(),
                         elementos = elementos,
@@ -195,7 +252,7 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes
                     )
                 }
-                CapaPestana(!verAjustes && pestana == 1) {
+                CapaPestana(!verAjustes && pestana == 1, progresoAtras) {
                     Albumes(
                         modifier = Modifier.fillMaxSize(),
                         activa = !verAjustes && pestana == 1,
@@ -207,7 +264,7 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes
                     )
                 }
-                CapaPestana(!verAjustes && pestana == 2) {
+                CapaPestana(!verAjustes && pestana == 2, progresoAtras) {
                     PantallaFavoritos(
                         modifier = Modifier.fillMaxSize(),
                         elementos = elementos,
@@ -218,8 +275,14 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes
                     )
                 }
-                CapaPestana(verAjustes) {
-                    Ajustes(Modifier.fillMaxSize(), alVolver = { verAjustes = false })
+                CapaPestana(verAjustes, progresoAtras) {
+                    Ajustes(
+                        Modifier.fillMaxSize(),
+                        alVolver = { verAjustes = false },
+                        favoritos = favoritos,
+                        albumes = albumes,
+                        alRestaurar = aplicarRestaurado
+                    )
                 }
                 BarraInferior(
                     seleccion = if (verAjustes) -1 else pestana,

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema de arranque (claro): evita el parpadeo blanco al abrir en modo oscuro -->
+    <style name="Tema.Inicio" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFFDFCF5</item>
+    </style>
+</resources>

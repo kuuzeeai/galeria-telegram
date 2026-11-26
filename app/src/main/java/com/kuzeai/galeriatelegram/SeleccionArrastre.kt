@@ -22,9 +22,6 @@ import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationExceptio
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import java.time.Instant
-import java.time.YearMonth
-import java.time.ZoneId
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -41,12 +38,8 @@ internal fun rememberArrastreSeleccion(
     seleccion: Set<Long>,
     alSeleccionar: ((ItemGaleria) -> Unit)?
 ): Modifier {
-    // Mismo orden en que la cuadrícula muestra las fotos (agrupadas por mes)
-    val orden = remember(lista) {
-        lista.groupBy {
-            YearMonth.from(Instant.ofEpochSecond(it.fecha.toLong()).atZone(ZoneId.systemDefault()))
-        }.values.flatten()
-    }
+    // Mismo orden en que la cuadrícula muestra las fotos (agrupadas por día)
+    val orden = remember(lista) { agruparPorDia(lista).flatMap { it.items } }
     val mapa = remember(lista) { lista.associateBy { it.id } }
     val indice = remember(orden) {
         HashMap<Long, Int>().also { m -> orden.forEachIndexed { i, x -> m[x.id] = i } }

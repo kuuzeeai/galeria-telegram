@@ -11,8 +11,8 @@ android {
         applicationId = "com.kuzeai.galeriatelegram"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
 
         val apiId = System.getenv("TG_API_ID")?.trim()?.toIntOrNull() ?: 0
         val apiHash = System.getenv("TG_API_HASH")?.trim() ?: ""
@@ -30,6 +30,19 @@ android {
         getByName("debug") {
             isDebuggable = false
         }
+        // Versión ligera: R8 quita código y recursos que no se usan (el APK pesa bastante menos)
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    lint {
+        checkReleaseBuilds = false
     }
 
     compileOptions {
@@ -65,6 +78,9 @@ android {
         }
         buildTypes {
             getByName("debug") {
+                signingConfig = signingConfigs.getByName("fijo")
+            }
+            getByName("release") {
                 signingConfig = signingConfigs.getByName("fijo")
             }
         }

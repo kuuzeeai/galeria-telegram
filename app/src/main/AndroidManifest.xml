@@ -15,7 +15,8 @@
         android:networkSecurityConfig="@xml/red_local"
         android:icon="@mipmap/ic_launcher"
         android:label="Gallery"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Tema.Inicio">
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"

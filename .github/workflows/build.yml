@@ -30,3 +30,18 @@ jobs:
         with:
           name: galeria-telegram-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+      # Versión ligera. Si falla, no afecta a la de arriba (que ya quedó subida).
+      - name: Compilar versión ligera (release)
+        id: release
+        continue-on-error: true
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          KEYSTORE_PATH: ${{ runner.temp }}/galeria.jks
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: gradle assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: steps.release.outcome == 'success'
+        with:
+          name: galeria-telegram-release
+          path: app/build/outputs/apk/release/app-release.apk

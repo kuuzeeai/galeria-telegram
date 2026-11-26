@@ -44,7 +44,13 @@ import androidx.compose.ui.unit.dp
 
 /** Pantalla de Ajustes: aquí vive lo que antes estaba en la pantalla de inicio. */
 @Composable
-fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
+fun Ajustes(
+    modifier: Modifier = Modifier,
+    alVolver: () -> Unit = {},
+    favoritos: Set<Long> = emptySet(),
+    albumes: Map<String, Set<Long>> = emptyMap(),
+    alRestaurar: (DatosGuardados) -> Unit = {}
+) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
@@ -79,6 +85,7 @@ fun Ajustes(modifier: Modifier = Modifier, alVolver: () -> Unit = {}) {
             ) {
                 PanelSubida()
                 PanelAutomatico()
+                SubSeccion("Favoritos y álbumes") { PanelDatos(favoritos, albumes, alRestaurar) }
                 SubSeccion("Descargar todo") { PanelRespaldo() }
             }
             TarjetaAjuste(
