@@ -26,6 +26,7 @@ object Streaming {
     private val turno = Mutex()
     private val tamanos = ConcurrentHashMap<Int, Long>()
     private val acumulado = ConcurrentHashMap<Int, Long>()
+    private val tipos = ConcurrentHashMap<Int, String>()
     private val clave = ByteArray(8).also { SecureRandom().nextBytes(it) }
         .joinToString("") { "%02x".format(it) }
     @Volatile private var servidor: ServerSocket? = null
@@ -41,12 +42,13 @@ object Streaming {
         alcanceLimpieza.launch { turno.withLock { Limpieza.borrarSeguro(c, fileId) } }
     }
 
-    suspend fun url(c: TdlClient, fileId: Int): String? {
+    suspend fun url(c: TdlClient, fileId: Int, mime: String = "video/mp4"): String? {
         val r = c.getFile(fileId = fileId)
         if (r !is TdlResult.Success) return null
         val total = maxOf(r.result.size, r.result.expectedSize)
         if (total <= 0L) return null
         tamanos[fileId] = total
+        tipos[fileId] = mime
         acumulado[fileId] = 0L
         val puerto = iniciar() ?: return null
         return "http://127.0.0.1:$puerto/$clave/$fileId"
@@ -114,7 +116,7 @@ object Streaming {
                 }
                 val cab = StringBuilder()
                 cab.append(if (parcial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
-                cab.append("Content-Type: video/mp4\r\nAccept-Ranges: bytes\r\n")
+                cab.append("Content-Type: ${tipos[fileId] ?: "video/mp4"}\r\nAccept-Ranges: bytes\r\n")
                 if (parcial) cab.append("Content-Range: bytes $ini-$fin/$total\r\n")
                 cab.append("Content-Length: ${fin - ini + 1}\r\nConnection: close\r\n\r\n")
                 salida.write(cab.toString().toByteArray(Charsets.ISO_8859_1))

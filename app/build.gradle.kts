@@ -72,6 +72,7 @@ dependencies {
     implementation("androidx.media3:media3-effect:1.10.1")
     implementation("androidx.media3:media3-exoplayer:1.10.1")
     implementation("androidx.media3:media3-common:1.10.1")
+    implementation("androidx.media3:media3-session:1.10.1")
 }
 
 android {

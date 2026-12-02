@@ -2,6 +2,7 @@ package com.kuzeai.galeriatelegram
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -77,8 +78,12 @@ fun ListaCancionesPrueba(activa: Boolean) {
                 style = MaterialTheme.typography.bodyMedium
             )
         }
-        canciones.take(30).forEach { s ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        ControlesPrueba()
+        canciones.take(30).forEachIndexed { i, s ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable { ControlMusica.reproducir(ctx, canciones, i) }
+            ) {
                 MiniPortada(s.albumArtUriString)
                 Spacer(Modifier.width(10.dp))
                 Column {

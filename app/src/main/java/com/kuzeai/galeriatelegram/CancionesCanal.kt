@@ -89,7 +89,7 @@ object CancionesCanal {
         album = ALBUM_DESCONOCIDO,
         albumId = ALBUM_DESCONOCIDO.hashCode().toLong(),
         path = "",
-        contentUriString = "telegram://$canal/$mensaje",
+        contentUriString = "telegram://$canal/$archivo",
         albumArtUriString = null,
         duration = duracionMs,
         dateAdded = fecha.toLong(),
