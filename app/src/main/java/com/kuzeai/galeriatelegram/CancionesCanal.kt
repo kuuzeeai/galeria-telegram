@@ -8,6 +8,7 @@ import dev.g000sha256.tdl.dto.MessageDocument
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Canciones de tu canal «Mi Galería» en el formato (Song) que usa la biblioteca de PixelPlayer.
@@ -20,6 +21,8 @@ object CancionesCanal {
 
     private val _canciones = MutableStateFlow<List<Song>>(emptyList())
     val canciones: StateFlow<List<Song>> = _canciones
+
+    fun actualizar(cambio: (List<Song>) -> List<Song>) { _canciones.update(cambio) }
 
     /** Lee todo el canal. Devuelve un texto con el resultado (para mostrarlo). */
     suspend fun cargar(ctx: Context): String {
