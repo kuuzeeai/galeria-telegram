@@ -95,6 +95,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -102,6 +103,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+
+/**
+ * Carga la lista al entrar. Si Telegram todavía no responde (la red se está reiniciando, el canal
+ * no se ha sincronizado) espera y vuelve a intentar. Devuelve null si no lo logra; así nunca se
+ * da por buena una lista vacía que en realidad fue un error.
+ */
+private suspend fun cargarAlEntrar(ctx: Context): List<ItemGaleria>? {
+    var vacioConfirmado = false
+    for (n in 0 until 6) {
+        if (n > 0) delay(1000L * n)
+        val c = TelegramAuth.cliente ?: continue
+        try {
+            val canal = buscarCanalExistente(ctx, c) ?: continue
+            val lista = cargarItemsEstricto(canal, c)
+            if (lista.isNotEmpty()) return lista
+            vacioConfirmado = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+    return if (vacioConfirmado) emptyList() else null
+}
 
 @Composable
 private fun CabeceraGaleria(
@@ -170,18 +194,20 @@ fun Galeria(
     val foco = remember { FocusRequester() }
     val etiquetasVersion by Etiquetado.version.collectAsState()
     val analizando by Etiquetado.pendientes.collectAsState()
+    var fallo by remember { mutableStateOf(false) }
+    var intento by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(elementos) {
         val cl = TelegramAuth.cliente
         if (cl != null && elementos != null && elementos.isNotEmpty()) Etiquetado.procesar(ctx, cl, elementos)
     }
 
-    LaunchedEffect(Unit) {
-        if (elementos == null) {
-            val c = TelegramAuth.cliente
-            val canal = if (c != null) buscarCanalExistente(ctx, c) ?: 0L else 0L
-            alCargar(if (c != null && canal != 0L) cargarItems(canal, c) else emptyList())
-        }
+    LaunchedEffect(intento) {
+        // Al entrar solo carga si todavía no hay lista; "Reintentar" fuerza una carga nueva
+        if (intento == 0 && elementos != null) return@LaunchedEffect
+        fallo = false
+        val nuevos = cargarAlEntrar(ctx)
+        if (nuevos != null) alCargar(nuevos) else fallo = true
     }
     LaunchedEffect(busqueda) {
         if (busqueda) { delay(150); runCatching { foco.requestFocus() } } else texto = ""
@@ -253,7 +279,7 @@ fun Galeria(
         ) {
             val cabecera: @Composable () -> Unit = {
                 CabeceraGaleria(
-                    subtitulo = if (elementos == null) "Cargando…" else "${elementos.size} elementos",
+                    subtitulo = if (elementos == null) (if (fallo) "No se pudo cargar" else "Cargando…") else "${elementos.size} elementos",
                     filtro = filtro,
                     alFiltrar = { filtro = it },
                     alAjustes = alAjustes
@@ -263,7 +289,18 @@ fun Galeria(
                 Column(Modifier.fillMaxSize()) {
                     cabecera()
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        ContainedLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+                        if (fallo) {
+                            Column(
+                                Modifier.align(Alignment.Center),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Text("No se pudo cargar", style = MaterialTheme.typography.titleLargeEmphasized)
+                                FilledTonalButton(onClick = { intento++ }) { Text("Reintentar") }
+                            }
+                        } else {
+                            ContainedLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+                        }
                     }
                 }
             } else {
@@ -294,6 +331,9 @@ fun Galeria(
                                     )
                                 }
                                 Text("Nada por aquí", style = MaterialTheme.typography.titleLargeEmphasized)
+                                if (elementos.isEmpty()) {
+                                    FilledTonalButton(onClick = { intento++ }) { Text("Reintentar") }
+                                }
                             }
                         }
                     }

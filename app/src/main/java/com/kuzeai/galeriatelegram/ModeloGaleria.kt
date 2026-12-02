@@ -119,15 +119,29 @@ private val EXT_IMG = listOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif"
 
 private val EXT_VID = listOf("mp4", "mov", "mkv", "webm", "3gp", "avi")
 
-internal suspend fun cargarItems(canal: Long, c: TdlClient): List<ItemGaleria> {
-    c.getChat(chatId = canal)
+/** Telegram no respondió bien al leer el canal (red cortada, canal sin sincronizar...). */
+internal class FalloCarga(mensaje: String) : Exception(mensaje)
+
+internal suspend fun cargarItems(canal: Long, c: TdlClient): List<ItemGaleria> =
+    leerCanal(canal, c, estricto = false)
+
+/** Igual que cargarItems, pero si Telegram falla lanza FalloCarga en vez de devolver una lista vacía o a medias. */
+internal suspend fun cargarItemsEstricto(canal: Long, c: TdlClient): List<ItemGaleria> =
+    leerCanal(canal, c, estricto = true)
+
+private suspend fun leerCanal(canal: Long, c: TdlClient, estricto: Boolean): List<ItemGaleria> {
+    val abierto = c.getChat(chatId = canal)
+    if (estricto && abierto !is TdlResult.Success) throw FalloCarga("No se pudo abrir el canal")
     val lista = ArrayList<ItemGaleria>()
     var ultimo = 0L
     while (lista.size < 5000) {
         val r = c.getChatHistory(
             chatId = canal, fromMessageId = ultimo, offset = 0, limit = 100, onlyLocal = false
         )
-        if (r !is TdlResult.Success) break
+        if (r !is TdlResult.Success) {
+            if (estricto) throw FalloCarga("No se pudo leer el canal")
+            break
+        }
         val msgs = r.result.messages.filterNotNull()
         if (msgs.isEmpty()) break
         for (m in msgs) {
