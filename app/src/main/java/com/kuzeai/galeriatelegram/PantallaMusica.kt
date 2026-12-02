@@ -61,6 +61,7 @@ fun PantallaMusica(modifier: Modifier = Modifier, activa: Boolean) {
                 )
             }
             PanelSubidaMusica(activa)
+            ListaCancionesPrueba(activa)
         }
     }
 }
