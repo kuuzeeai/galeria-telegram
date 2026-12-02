@@ -42,6 +42,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -116,13 +117,16 @@ private fun PaginaVisor(
     alDobleToqueVideo: () -> Unit,
     alSaltoVideo: (Int) -> Unit,
     tactiles: Boolean,
-    gestos: GestosVideo
+    gestos: GestosVideo,
+    bucle: Boolean,
+    alAcelerar: (Boolean) -> Unit
 ) {
     val ctxPagina = LocalContext.current
     val automatica = remember { Reproduccion.automatica(ctxPagina) }
     val gestosActual by rememberUpdatedState(gestos)
     val dobleToqueActual by rememberUpdatedState(alDobleToqueVideo)
     val saltoActual by rememberUpdatedState(alSaltoVideo)
+    val aceleradoActual by rememberUpdatedState(alAcelerar)
     var grande by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var chica by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var ruta by remember(item.id) { mutableStateOf<String?>(null) }
@@ -203,6 +207,7 @@ private fun PaginaVisor(
                                 setVideoPath(r)
                                 setOnPreparedListener { mp ->
                                     fijarMotor(mp)
+                                    mp.isLooping = bucle
                                     if (automatica) start() else seekTo(1)
                                 }
                                 setOnCompletionListener { alCompletar() }
@@ -226,6 +231,14 @@ private fun PaginaVisor(
             Modifier.fillMaxSize()
                 .pointerInput(item.id) {
                     detectTapGestures(
+                        // Mantener pulsado en un video: 2x mientras se sostiene
+                        onPress = {
+                            if (item.esVideo && ruta != null) {
+                                tryAwaitRelease()
+                                aceleradoActual(false)
+                            }
+                        },
+                        onLongPress = { if (item.esVideo && ruta != null) aceleradoActual(true) },
                         onTap = { alToque() },
                         onDoubleTap = { o ->
                             if (item.esVideo && ruta != null) {
@@ -337,6 +350,28 @@ internal fun Visor(
     alNueva: (String, ItemGaleria) -> Unit,
     cerrar: () -> Unit
 ) {
+    val ctxVisor = LocalContext.current
+    // Modo Reels (opción en Ajustes): si se abre un video, se recorre solo entre videos y vertical
+    val reels = remember { Reproduccion.reels(ctxVisor) && item.esVideo }
+    val navegables = remember(lista, reels) { if (reels) lista.filter { it.esVideo } else lista }
+    VisorInterno(
+        item, navegables, reels, alBorrado, favoritos, alFavorito, carpetas, alAlternar, alNueva, cerrar
+    )
+}
+
+@Composable
+private fun VisorInterno(
+    item: ItemGaleria,
+    lista: List<ItemGaleria>,
+    reels: Boolean,
+    alBorrado: (ItemGaleria) -> Unit,
+    favoritos: Set<Long>,
+    alFavorito: (ItemGaleria) -> Unit,
+    carpetas: Map<String, Set<Long>>,
+    alAlternar: (String, ItemGaleria) -> Unit,
+    alNueva: (String, ItemGaleria) -> Unit,
+    cerrar: () -> Unit
+) {
     val ctx = LocalContext.current
     val horizontal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val tactiles = remember { Reproduccion.tactiles(ctx) }
@@ -366,6 +401,22 @@ internal fun Visor(
     val automatica = remember { Reproduccion.automatica(ctx) }
     var yaInicio by remember(actual.id) { mutableStateOf(false) }
     LaunchedEffect(actual.id, reproduciendo) { if (reproduciendo) yaInicio = true }
+
+    // Mantener pulsado: reproducir a 2x mientras se sostiene
+    var acelerado by remember(actual.id) { mutableStateOf(false) }
+    fun acelerar(encender: Boolean) {
+        val mp = motor ?: return
+        if (encender == acelerado) return
+        if (encender && video?.isPlaying != true) return
+        val sonaba = video?.isPlaying == true
+        try {
+            mp.playbackParams = mp.playbackParams.setSpeed(if (encender) 2f else 1f)
+            acelerado = encender
+            // Cambiar la velocidad no debe reanudar un video que ya terminó o estaba en pausa
+            if (!sonaba) { video?.pause(); reproduciendo = false }
+        } catch (e: Exception) {
+        }
+    }
 
     // Gestos del video (volumen / brillo / adelantar)
     val audio = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -511,13 +562,7 @@ internal fun Visor(
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.fillMaxSize(),
-                beyondViewportPageCount = 1,
-                userScrollEnabled = !zoomActivo,
-                key = { lista.getOrNull(it)?.id ?: it }
-            ) { p ->
+            val pagina: @Composable (Int) -> Unit = { p ->
                 val x = lista.getOrNull(p)
                 if (x != null) {
                     PaginaVisor(
@@ -556,9 +601,29 @@ internal fun Visor(
                             alMoverVertical = { z, d -> gestoVertical(z, d) },
                             alMoverHorizontal = { gestoHorizontal(it) },
                             alTerminar = { gestoTerminar() }
-                        )
+                        ),
+                        bucle = reels,
+                        alAcelerar = { acelerar(it) }
                     )
                 }
+            
+            }
+            if (reels) {
+                VerticalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = !zoomActivo,
+                    key = { lista.getOrNull(it)?.id ?: it }
+                ) { p -> pagina(p) }
+            } else {
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = !zoomActivo,
+                    key = { lista.getOrNull(it)?.id ?: it }
+                ) { p -> pagina(p) }
             }
 
             // Aviso de volumen / brillo / posición mientras se hace el gesto
@@ -576,6 +641,18 @@ internal fun Visor(
                         LinearProgressIndicator(progress = { p }, modifier = Modifier.width(140.dp))
                     }
                 }
+            }
+
+            if (acelerado) {
+                Text(
+                    "2×  ››",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 24.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
 
             // Arriba: atrás a la izquierda, rotación y menú a la derecha

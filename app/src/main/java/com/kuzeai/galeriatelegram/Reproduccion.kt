@@ -34,6 +34,13 @@ object Reproduccion {
         prefs(ctx).edit().putBoolean("controles_tactiles", valor).apply()
     }
 
+    /** true = al abrir un video se pasa al siguiente deslizando hacia arriba (solo entre videos, en bucle). */
+    fun reels(ctx: Context) = prefs(ctx).getBoolean("modo_reels", false)
+
+    fun fijarReels(ctx: Context, valor: Boolean) {
+        prefs(ctx).edit().putBoolean("modo_reels", valor).apply()
+    }
+
     /** true = el video empieza solo al abrirlo (como hasta ahora); false = queda detenido con un botón de play. */
     fun automatica(ctx: Context) = prefs(ctx).getBoolean("reproduccion_automatica", true)
 
@@ -48,6 +55,7 @@ fun PanelReproduccion() {
     val ctx = LocalContext.current
     var tactiles by remember { mutableStateOf(Reproduccion.tactiles(ctx)) }
     var automatica by remember { mutableStateOf(Reproduccion.automatica(ctx)) }
+    var reels by remember { mutableStateOf(Reproduccion.reels(ctx)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -88,6 +96,32 @@ fun PanelReproduccion() {
             "Activado: el video empieza solo al abrirlo. Desactivado: queda detenido con un botón de " +
                 "play grande en el centro para iniciarlo cuando quieras.",
             style = MaterialTheme.typography.bodySmall
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Text(
+                "Videos deslizando (estilo Reels)",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = reels,
+                onCheckedChange = { reels = it; Reproduccion.fijarReels(ctx, it) },
+                thumbContent = if (reels) {
+                    { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(SwitchDefaults.IconSize)) }
+                } else null
+            )
+        }
+        Text(
+            "Activado: al abrir un video, desliza hacia arriba o abajo desde el centro para pasar al " +
+                "siguiente o al anterior (solo videos, y cada uno se repite hasta que cambies). El " +
+                "volumen y el brillo siguen en los lados. Con los controles táctiles desactivados, el " +
+                "deslizar funciona en toda la pantalla. Las fotos se ven como siempre.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "En cualquier video, mantén pulsado para verlo a 2× mientras lo sostienes.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 8.dp)
         )
     }
 }
