@@ -1,6 +1,12 @@
 package com.kuzeai.galeriatelegram
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
 import android.os.StatFs
 import android.text.format.Formatter
 import androidx.compose.animation.core.Spring
@@ -31,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -130,5 +137,62 @@ private fun Leyenda(color: Color, texto: String) {
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 8.dp)
         )
+    }
+}
+
+private class UsoMedios(val fotos: Long, val videos: Long, val musica: Long?)
+
+private fun sumarTamanos(ctx: Context, uri: Uri, filtro: String? = null): Long {
+    var total = 0L
+    try {
+        ctx.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.SIZE), filtro, null, null)?.use { c ->
+            while (c.moveToNext()) total += c.getLong(0)
+        }
+    } catch (_: Exception) {
+    }
+    return total
+}
+
+private fun leerUso(ctx: Context): UsoMedios {
+    val permisoAudio = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+    else Manifest.permission.READ_EXTERNAL_STORAGE
+    val tieneAudio = ContextCompat.checkSelfPermission(ctx, permisoAudio) == PackageManager.PERMISSION_GRANTED
+    val musica = if (tieneAudio) {
+        // Sin tonos de llamada, alarmas ni notificaciones
+        sumarTamanos(
+            ctx, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND ${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
+                "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0"
+        )
+    } else null
+    return UsoMedios(
+        sumarTamanos(ctx, MediaStore.Images.Media.EXTERNAL_CONTENT_URI),
+        sumarTamanos(ctx, MediaStore.Video.Media.EXTERNAL_CONTENT_URI),
+        musica
+    )
+}
+
+/** Cuánto espacio ocupan en el teléfono las fotos, los videos y la música. */
+@Composable
+fun UsoPorTipo() {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    var uso by remember { mutableStateOf<UsoMedios?>(null) }
+    val cambios = Liberar.cambios.intValue
+
+    LaunchedEffect(cambios) {
+        uso = withContext(Dispatchers.IO) { leerUso(ctx) }
+    }
+
+    uso?.let { u ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Leyenda(c.primary, "Fotos: " + Formatter.formatShortFileSize(ctx, u.fotos))
+            Leyenda(c.tertiary, "Videos: " + Formatter.formatShortFileSize(ctx, u.videos))
+            Leyenda(
+                c.secondary,
+                "Música: " + (u.musica?.let { Formatter.formatShortFileSize(ctx, it) }
+                    ?: "da permiso en la pestaña Música")
+            )
+        }
     }
 }

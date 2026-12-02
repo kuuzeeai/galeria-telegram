@@ -26,6 +26,7 @@ class ServicioSubida : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val musica = intent?.getBooleanExtra(EXTRA_MUSICA, false) == true
         crearCanal()
         val inicial = construir("Preparando…", 0, 0, true)
         if (Build.VERSION.SDK_INT >= 34) {
@@ -33,11 +34,12 @@ class ServicioSubida : Service() {
         } else {
             startForeground(ID, inicial)
         }
-        Subidor.iniciar(this, Int.MAX_VALUE)
+        if (musica) SubidorMusica.iniciar(this) else Subidor.iniciar(this, Int.MAX_VALUE)
         if (vigilante?.isActive != true) {
             vigilante = scope.launch {
+                val progreso = if (musica) SubidorMusica.progreso else Subidor.progreso
                 val actualizar = launch {
-                    Subidor.progreso.collect { p ->
+                    progreso.collect { p ->
                         val texto = if (p.total > 0) {
                             "Subidos ${p.subidos} de ${p.total}"
                         } else {
@@ -46,9 +48,9 @@ class ServicioSubida : Service() {
                         notificar(construir(texto, p.total, p.subidos, true))
                     }
                 }
-                Subidor.esperar()
+                if (musica) SubidorMusica.esperar() else Subidor.esperar()
                 actualizar.cancel()
-                val fin = Subidor.progreso.value
+                val fin = progreso.value
                 notificar(construir(fin.mensaje ?: "Terminado", 0, 0, false))
                 stopForeground(STOP_FOREGROUND_DETACH)
                 stopSelf()
@@ -59,6 +61,7 @@ class ServicioSubida : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         Subidor.detener()
+        SubidorMusica.detener()
         stopSelf()
     }
 
@@ -98,13 +101,18 @@ class ServicioSubida : Service() {
     companion object {
         private const val ID = 1
         private const val CANAL = "subida"
+        private const val EXTRA_MUSICA = "musica"
 
-        fun arrancar(ctx: Context) {
-            ContextCompat.startForegroundService(ctx, Intent(ctx, ServicioSubida::class.java))
+        fun arrancar(ctx: Context, musica: Boolean = false) {
+            ContextCompat.startForegroundService(
+                ctx,
+                Intent(ctx, ServicioSubida::class.java).putExtra(EXTRA_MUSICA, musica)
+            )
         }
 
         fun parar(ctx: Context) {
             Subidor.detener()
+            SubidorMusica.detener()
             ctx.stopService(Intent(ctx, ServicioSubida::class.java))
         }
     }

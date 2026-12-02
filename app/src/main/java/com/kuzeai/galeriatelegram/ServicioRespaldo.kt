@@ -28,6 +28,7 @@ class ServicioRespaldo : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val musica = intent?.getBooleanExtra("musica", false) == true
         crearCanal()
         val inicial = construir("Preparando…", 0, 0, true)
         if (Build.VERSION.SDK_INT >= 34) {
@@ -36,11 +37,12 @@ class ServicioRespaldo : Service() {
             startForeground(ID, inicial)
         }
         val carpeta = intent?.getStringExtra("carpeta")?.let { Uri.parse(it) }
-        Respaldo.iniciar(this, carpeta)
+        if (musica) RespaldoMusica.iniciar(this) else Respaldo.iniciar(this, carpeta)
         if (vigilante?.isActive != true) {
             vigilante = scope.launch {
+                val flujo = if (musica) RespaldoMusica.estado else Respaldo.estado
                 val actualizar = launch {
-                    Respaldo.estado.collect { p ->
+                    flujo.collect { p ->
                         val texto = if (p.total > 0) {
                             "Descargados ${p.hechos} de ${p.total}"
                         } else {
@@ -49,9 +51,9 @@ class ServicioRespaldo : Service() {
                         notificar(construir(texto, p.total, p.hechos, true))
                     }
                 }
-                Respaldo.esperar()
+                if (musica) RespaldoMusica.esperar() else Respaldo.esperar()
                 actualizar.cancel()
-                val fin = Respaldo.estado.value
+                val fin = flujo.value
                 notificar(construir(fin.mensaje ?: "Terminado", 0, 0, false))
                 stopForeground(STOP_FOREGROUND_DETACH)
                 stopSelf()
@@ -62,6 +64,7 @@ class ServicioRespaldo : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         Respaldo.detener()
+        RespaldoMusica.detener()
         stopSelf()
     }
 
@@ -101,14 +104,16 @@ class ServicioRespaldo : Service() {
         private const val ID = 2
         private const val CANAL = "respaldo"
 
-        fun arrancar(ctx: Context, carpeta: Uri?) {
+        fun arrancar(ctx: Context, carpeta: Uri?, musica: Boolean = false) {
             val i = Intent(ctx, ServicioRespaldo::class.java)
+            if (musica) i.putExtra("musica", true)
             if (carpeta != null) i.putExtra("carpeta", carpeta.toString())
             ContextCompat.startForegroundService(ctx, i)
         }
 
         fun parar(ctx: Context) {
             Respaldo.detener()
+            RespaldoMusica.detener()
             ctx.stopService(Intent(ctx, ServicioRespaldo::class.java))
         }
     }

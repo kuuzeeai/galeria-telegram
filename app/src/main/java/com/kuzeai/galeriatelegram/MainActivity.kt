@@ -164,9 +164,11 @@ fun Pantalla() {
     val estado by TelegramAuth.estado.collectAsState()
     val cargando by TelegramAuth.cargando.collectAsState()
     val error by TelegramAuth.error.collectAsState()
-    // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Favoritos; Ajustes se abre desde la Galería
+    // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Favoritos, 3 = Música; Ajustes se abre desde la Galería
     var pestana by rememberSaveable { mutableIntStateOf(0) }
     var verAjustes by rememberSaveable { mutableStateOf(false) }
+    // Interruptor de Ajustes > Música: muestra u oculta la pestaña Música
+    var musicaActiva by remember { mutableStateOf(AjusteMusica.activa(ctx)) }
     // Atrás con vista previa: desde Ajustes vuelve a donde estabas; desde Álbumes o Favoritos
     // vuelve a la Galería; desde la Galería sale de la app
     var progresoAtras by remember { mutableFloatStateOf(0f) }
@@ -275,19 +277,34 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes
                     )
                 }
+                if (musicaActiva) {
+                    CapaPestana(!verAjustes && pestana == 3, progresoAtras) {
+                        PantallaMusica(
+                            modifier = Modifier.fillMaxSize(),
+                            activa = !verAjustes && pestana == 3
+                        )
+                    }
+                }
                 CapaPestana(verAjustes, progresoAtras) {
                     Ajustes(
                         Modifier.fillMaxSize(),
                         alVolver = { verAjustes = false },
                         favoritos = favoritos,
                         albumes = albumes,
-                        alRestaurar = aplicarRestaurado
+                        alRestaurar = aplicarRestaurado,
+                        musicaActiva = musicaActiva,
+                        alMusica = {
+                            musicaActiva = it
+                            AjusteMusica.fijar(ctx, it)
+                            if (!it && pestana == 3) pestana = 0
+                        }
                     )
                 }
                 BarraInferior(
                     seleccion = if (verAjustes) -1 else pestana,
                     mostrarBusqueda = pestana == 0 && !verAjustes,
                     busquedaActiva = busqueda,
+                    mostrarMusica = musicaActiva,
                     alElegir = { busqueda = false; verAjustes = false; pestana = it },
                     alBuscar = { busqueda = !busqueda },
                     modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f)
