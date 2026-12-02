@@ -125,6 +125,7 @@ fun Ajustes(
                         "seguridad para tu música.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                if (musicaActiva) PanelAutomaticoMusica()
             }
             if (musicaActiva) {
                 TarjetaAjuste(

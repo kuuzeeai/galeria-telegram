@@ -73,6 +73,7 @@ object Automatico {
 
     fun fijarWifi(ctx: Context, valor: Boolean) {
         prefs(ctx).edit().putBoolean("solo_wifi", valor).apply()
+        AutomaticoMusica.reprogramar(ctx)
         if (activo(ctx)) {
             disparo(ctx, ExistingWorkPolicy.REPLACE)
             periodico(ctx)

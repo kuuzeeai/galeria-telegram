@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         reconectarTelegram()
         Automatico.asegurar(applicationContext)
+        AutomaticoMusica.asegurar(applicationContext)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -166,6 +167,8 @@ fun Pantalla() {
     val error by TelegramAuth.error.collectAsState()
     // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Favoritos, 3 = Música; Ajustes se abre desde la Galería
     var pestana by rememberSaveable { mutableIntStateOf(0) }
+    // Filtro de la burbuja de la Galería: 0 = Todo (por defecto), 1 = Fotos, 2 = Videos
+    var filtro by rememberSaveable { mutableIntStateOf(0) }
     var verAjustes by rememberSaveable { mutableStateOf(false) }
     // Interruptor de Ajustes > Música: muestra u oculta la pestaña Música
     var musicaActiva by remember { mutableStateOf(AjusteMusica.activa(ctx)) }
@@ -233,6 +236,27 @@ fun Pantalla() {
         RespaldoDatos.subir(ctx, favoritos, albumes)
     }
 
+    // Burbuja de arriba: Todo, Fotos, Videos, Álbumes o Favoritos
+    val vista = when (pestana) {
+        1 -> 3
+        2 -> 4
+        else -> filtro
+    }
+    val burbuja: @Composable () -> Unit = {
+        BurbujaVista(
+            vista = vista,
+            alElegir = { v ->
+                busqueda = false
+                verAjustes = false
+                when (v) {
+                    3 -> { pestana = 1 }
+                    4 -> { pestana = 2 }
+                    else -> { filtro = v; pestana = 0 }
+                }
+            }
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -248,6 +272,9 @@ fun Pantalla() {
                         busqueda = busqueda,
                         alCerrarBusqueda = { busqueda = false },
                         alAjustes = { busqueda = false; verAjustes = true },
+                        filtro = filtro,
+                        alFiltrar = { filtro = it },
+                        burbuja = burbuja,
                         favoritos = favoritos,
                         alFavorito = alFavorito,
                         albumes = albumes,
@@ -258,6 +285,7 @@ fun Pantalla() {
                     Albumes(
                         modifier = Modifier.fillMaxSize(),
                         activa = !verAjustes && pestana == 1,
+                        burbuja = burbuja,
                         elementos = elementos,
                         alCargar = { elementos = it },
                         favoritos = favoritos,
@@ -269,6 +297,7 @@ fun Pantalla() {
                 CapaPestana(!verAjustes && pestana == 2, progresoAtras) {
                     PantallaFavoritos(
                         modifier = Modifier.fillMaxSize(),
+                        burbuja = burbuja,
                         elementos = elementos,
                         alCargar = { elementos = it },
                         favoritos = favoritos,
@@ -301,7 +330,7 @@ fun Pantalla() {
                     )
                 }
                 BarraInferior(
-                    seleccion = if (verAjustes) -1 else pestana,
+                    seleccion = if (verAjustes) -1 else if (pestana == 3) 3 else 0,
                     mostrarBusqueda = pestana == 0 && !verAjustes,
                     busquedaActiva = busqueda,
                     mostrarMusica = musicaActiva,
