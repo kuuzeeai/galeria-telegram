@@ -280,6 +280,8 @@ private fun PaginaVisor(
                     if (tactiles && item.esVideo && activa && ruta != null) {
                         detectarGestosVideo(
                             habilitado = { escala <= 1f },
+                            // En modo Reels las zonas de volumen y brillo son la mitad de angostas
+                            anchoLateral = if (bucle) 0.165f else 0.33f,
                             alIniciar = { gestosActual.alIniciar(it) },
                             alMoverVertical = { z, d -> gestosActual.alMoverVertical(z, d) },
                             alMoverHorizontal = { gestosActual.alMoverHorizontal(it) },

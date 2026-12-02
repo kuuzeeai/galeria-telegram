@@ -21,6 +21,7 @@ private const val IGNORAR = 3
 
 internal suspend fun PointerInputScope.detectarGestosVideo(
     habilitado: () -> Boolean,
+    anchoLateral: Float = 0.33f,
     alIniciar: (Int) -> Unit,
     alMoverVertical: (Int, Float) -> Unit,
     alMoverHorizontal: (Float) -> Unit,
@@ -32,8 +33,8 @@ internal suspend fun PointerInputScope.detectarGestosVideo(
         val ancho = size.width.toFloat().coerceAtLeast(1f)
         val alto = size.height.toFloat().coerceAtLeast(1f)
         val zona = when {
-            abajo.position.x < ancho * 0.33f -> 0
-            abajo.position.x > ancho * 0.67f -> 2
+            abajo.position.x < ancho * anchoLateral -> 0
+            abajo.position.x > ancho * (1f - anchoLateral) -> 2
             else -> 1
         }
         val umbral = viewConfiguration.touchSlop
