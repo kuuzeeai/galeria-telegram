@@ -43,7 +43,10 @@ class PlayerViewModel : ViewModel() {
             currentSong = e.id?.let { id -> CancionesCanal.canciones.value.firstOrNull { it.id == id } },
             isPlaying = e.sonando,
             playWhenReady = e.sonando,
-            totalDuration = e.duracion
+            totalDuration = e.duracion,
+            currentMediaItemIndex = e.indice,
+            isShuffleEnabled = e.aleatorio,
+            repeatMode = e.repetir
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StablePlayerState())
 
@@ -355,4 +358,60 @@ class PlayerViewModel : ViewModel() {
         reproducirTodas(CancionesCanal.canciones.value.filter { it.albumId in ids }, false)
     }
     // ===== fin 5f =====
+
+    // ===== 6a: motor de reproducción real (marcador: PASO-6A) =====
+    val currentPlaybackPosition: StateFlow<Long> = com.kuzeai.galeriatelegram.ControlMusica.posicion
+
+    fun playPause() = com.kuzeai.galeriatelegram.ControlMusica.alternar(PixelPlayApplication.instance)
+    fun nextSong() = com.kuzeai.galeriatelegram.ControlMusica.siguiente(PixelPlayApplication.instance)
+    fun previousSong() = com.kuzeai.galeriatelegram.ControlMusica.anterior(PixelPlayApplication.instance)
+    fun seekTo(position: Long) = com.kuzeai.galeriatelegram.ControlMusica.buscar(PixelPlayApplication.instance, position)
+    fun toggleShuffle(currentSongOverride: Song? = null) =
+        com.kuzeai.galeriatelegram.ControlMusica.alternarAleatorio(PixelPlayApplication.instance)
+    fun cycleRepeatMode() = com.kuzeai.galeriatelegram.ControlMusica.ciclarRepetir(PixelPlayApplication.instance)
+
+    val queueFlow: StateFlow<ImmutableList<Song>> = kotlinx.coroutines.flow.combine(
+        com.kuzeai.galeriatelegram.ControlMusica.cola,
+        CancionesCanal.canciones
+    ) { ids, lista ->
+        val porId = lista.associateBy { it.id }
+        ids.mapNotNull { porId[it] }.toImmutableList()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList<Song>().toImmutableList())
+
+    private var ultimaQuitada: Pair<Song, Int>? = null
+
+    fun removeSongFromQueue(songId: String) {
+        val indice = com.kuzeai.galeriatelegram.ControlMusica.cola.value.indexOf(songId)
+        if (indice < 0) return
+        CancionesCanal.canciones.value.firstOrNull { it.id == songId }?.let { ultimaQuitada = it to indice }
+        com.kuzeai.galeriatelegram.ControlMusica.quitarDeCola(PixelPlayApplication.instance, indice)
+    }
+
+    fun undoRemoveSongFromQueue() {
+        val (cancion, indice) = ultimaQuitada ?: return
+        ultimaQuitada = null
+        com.kuzeai.galeriatelegram.ControlMusica.insertarEnCola(PixelPlayApplication.instance, cancion, indice)
+    }
+
+    fun reorderQueueItem(fromIndex: Int, toIndex: Int) =
+        com.kuzeai.galeriatelegram.ControlMusica.moverEnCola(PixelPlayApplication.instance, fromIndex, toIndex)
+
+    fun clearQueueExceptCurrent() =
+        com.kuzeai.galeriatelegram.ControlMusica.limpiarColaMenosActual(PixelPlayApplication.instance)
+
+    val isCurrentSongFavorite: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(
+        stablePlayerState,
+        CancionesCanal.canciones
+    ) { estado, lista ->
+        val id = estado.currentSong?.id
+        id != null && lista.firstOrNull { it.id == id }?.isFavorite == true
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun toggleFavorite() {
+        com.kuzeai.galeriatelegram.ControlMusica.estado.value.id?.let { marcarFavoritas(setOf(it), null) }
+    }
+
+    fun observeSong(songId: String?): Flow<Song?> =
+        CancionesCanal.canciones.map { lista -> lista.firstOrNull { it.id == songId } }
+    // ===== fin 6a =====
 }
