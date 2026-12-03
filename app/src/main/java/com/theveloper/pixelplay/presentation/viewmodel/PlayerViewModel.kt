@@ -279,6 +279,10 @@ class PlayerViewModel : ViewModel() {
         playlistName: String? = null
     ) { /* sin IA */ }
     fun clearAiPlaylistError() { /* sin IA */ }
+    fun deleteFromDevice(activity: android.app.Activity, song: Song, onResult: (Boolean) -> Unit = {}) {
+        sendToast("Borrar del dispositivo no está disponible")
+        onResult(false)
+    }
     // ===== fin 5e-1 =====
 
     // ===== 5e-2: pestañas de la biblioteca (marcador: PASO-5E2) =====

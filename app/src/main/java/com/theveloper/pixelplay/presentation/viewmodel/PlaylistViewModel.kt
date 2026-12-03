@@ -82,6 +82,10 @@ class PlaylistViewModel : ViewModel() {
         }
     }
 
+    companion object {
+        const val FOLDER_PLAYLIST_PREFIX = "folder_playlist:"
+    }
+
     // ===== 5e-1: biblioteca (marcador: PASO-5E1) =====
     private val _playlistCreationEvent = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(
         extraBufferCapacity = 1,
