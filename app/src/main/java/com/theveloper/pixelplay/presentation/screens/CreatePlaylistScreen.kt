@@ -1670,32 +1670,17 @@ fun ThickSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int = 0
 ) {
+    // ThickSlider-fix
     Slider(
         value = value,
         onValueChange = onValueChange,
         valueRange = valueRange,
         steps = steps,
         colors = SliderDefaults.colors(
-             thumbColor = MaterialTheme.colorScheme.primary,
-             activeTrackColor = MaterialTheme.colorScheme.primary,
-             inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-        ),
-        thumb = {
-             Box(
-                 modifier = Modifier
-                    .size(width = 6.dp, height = 18.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-             )
-        },
-        track = { sliderState ->
-            SliderDefaults.Track(
-                sliderState = sliderState,
-                modifier = Modifier.height(8.dp),
-                thumbTrackGapSize = 0.dp,
-                trackInsideCornerSize = 4.dp,
-                drawStopIndicator = null
-            )
-        }
+            thumbColor = MaterialTheme.colorScheme.primary,
+            activeTrackColor = MaterialTheme.colorScheme.primary,
+            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+        )
     )
 }
 
