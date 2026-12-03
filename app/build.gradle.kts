@@ -53,6 +53,16 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        // Igual que PixelPlayer (Material3 1.5.0-alpha22): estas APIs no exigen opt-in allí
+        freeCompilerArgs.addAll(
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi"
+        )
+    }
+}
+
 dependencies {
     // PixelPlayer base (paso 1)
     implementation(platform("androidx.compose:compose-bom:2026.06.00"))
