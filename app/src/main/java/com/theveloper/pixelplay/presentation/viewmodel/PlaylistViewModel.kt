@@ -10,7 +10,12 @@ import kotlinx.coroutines.flow.update
 
 data class PlaylistUiState(
     val playlists: List<Playlist> = emptyList(),
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val showTelegramCloudPlaylists: Boolean = true,
+    val telegramTopicDisplayMode: com.theveloper.pixelplay.data.preferences.TelegramTopicDisplayMode =
+        com.theveloper.pixelplay.data.preferences.TelegramTopicDisplayMode.CHANNELS_AND_TOPICS,
+    val currentPlaylistSortOption: com.theveloper.pixelplay.data.model.SortOption =
+        com.theveloper.pixelplay.data.model.SortOption.PlaylistNameAZ
 )
 
 /** Versión propia: las playlists viven en memoria. El guardado en disco llega en un paso posterior. */
@@ -55,6 +60,7 @@ class PlaylistViewModel : ViewModel() {
             source = source
         )
         _uiState.update { it.copy(playlists = it.playlists + nueva) }
+        _playlistCreationEvent.tryEmit(true)
     }
 
     fun addOrRemoveSongFromPlaylists(songId: String, playlistIds: List<String>, currentPlaylistId: String?) {
@@ -75,4 +81,51 @@ class PlaylistViewModel : ViewModel() {
             })
         }
     }
+
+    // ===== 5e-1: biblioteca (marcador: PASO-5E1) =====
+    private val _playlistCreationEvent = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+    )
+    val playlistCreationEvent: kotlinx.coroutines.flow.SharedFlow<Boolean> = _playlistCreationEvent
+
+    private fun aviso(texto: String) {
+        android.widget.Toast.makeText(
+            com.theveloper.pixelplay.PixelPlayApplication.instance, texto, android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    fun setShowTelegramCloudPlaylists(show: Boolean) =
+        _uiState.update { it.copy(showTelegramCloudPlaylists = show) }
+
+    fun setTelegramTopicDisplayMode(mode: com.theveloper.pixelplay.data.preferences.TelegramTopicDisplayMode) =
+        _uiState.update { it.copy(telegramTopicDisplayMode = mode) }
+
+    fun sortPlaylists(sortOption: com.theveloper.pixelplay.data.model.SortOption) {
+        _uiState.update { estado ->
+            val ordenadas = when (sortOption) {
+                com.theveloper.pixelplay.data.model.SortOption.PlaylistNameAZ -> estado.playlists.sortedBy { it.name.lowercase() }
+                com.theveloper.pixelplay.data.model.SortOption.PlaylistNameZA -> estado.playlists.sortedByDescending { it.name.lowercase() }
+                com.theveloper.pixelplay.data.model.SortOption.PlaylistDateCreated -> estado.playlists.sortedByDescending { it.createdAt }
+                com.theveloper.pixelplay.data.model.SortOption.PlaylistDateCreatedAsc -> estado.playlists.sortedBy { it.createdAt }
+                else -> estado.playlists
+            }
+            estado.copy(playlists = ordenadas, currentPlaylistSortOption = sortOption)
+        }
+    }
+
+    fun deletePlaylistsInBatch(playlistIds: List<String>) {
+        _uiState.update { estado -> estado.copy(playlists = estado.playlists.filter { it.id !in playlistIds }) }
+    }
+
+    fun mergePlaylistsIntoOne(playlistIds: List<String>, name: String) {
+        val ids = _uiState.value.playlists.filter { it.id in playlistIds }.flatMap { it.songIds }.distinct()
+        createPlaylist(name = name, songIds = ids)
+    }
+
+    fun exportPlaylistsAsM3u(playlistIds: List<String>) = aviso("Exportar M3U no está disponible todavía")
+    fun importM3u(uri: android.net.Uri) = aviso("Importar M3U no está disponible todavía")
+    fun shareSelectedPlaylistsAsZip(playlistIds: List<String>, activity: android.app.Activity?) =
+        aviso("Compartir en ZIP no está disponible todavía")
+    // ===== fin 5e-1 =====
 }

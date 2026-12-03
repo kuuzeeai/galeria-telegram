@@ -16,6 +16,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.theveloper.pixelplay.data.media.CoverArtUpdate
+import com.theveloper.pixelplay.data.model.Album
+import com.theveloper.pixelplay.data.model.Artist
+import com.theveloper.pixelplay.data.model.FolderSource
+import com.theveloper.pixelplay.data.model.LibraryTabId
+import com.theveloper.pixelplay.data.model.SortOption
+import com.theveloper.pixelplay.data.model.toLibraryTabIdOrNull
+import com.theveloper.pixelplay.data.preferences.LibraryNavigationMode
+import com.theveloper.pixelplay.data.worker.SyncManager
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * Versión propia con los mismos nombres y firmas que PixelPlayer. Lee las canciones de CancionesCanal.
@@ -75,4 +86,198 @@ class PlayerViewModel : ViewModel() {
             Toast.makeText(PixelPlayApplication.instance, message, Toast.LENGTH_SHORT).show()
         }
     }
+
+    // ===== 5e-1: biblioteca (marcador: PASO-5E1) =====
+    val syncManager = SyncManager()
+
+    private fun ui(cambio: (PlayerUiState) -> PlayerUiState) {
+        LibraryStore.playerUiState.value = cambio(LibraryStore.playerUiState.value)
+    }
+
+    private fun pendiente() = sendToast("La reproducción llega en el paso 6")
+
+    val playerUiState: StateFlow<PlayerUiState> = LibraryStore.playerUiState.asStateFlow()
+
+    // Pestañas (sin Carpetas: el canal de Telegram no tiene carpetas)
+    private val pestanasPorDefecto = listOf(
+        LibraryTabId.SONGS, LibraryTabId.ALBUMS, LibraryTabId.ARTISTS,
+        LibraryTabId.PLAYLISTS, LibraryTabId.LIKED
+    ).map { it.storageKey }
+    private val _libraryTabs = MutableStateFlow(pestanasPorDefecto)
+    val libraryTabsFlow: StateFlow<List<String>> = _libraryTabs.asStateFlow()
+    private val _lastTabIndex = MutableStateFlow(0)
+    val lastLibraryTabIndexFlow: StateFlow<Int> = _lastTabIndex.asStateFlow()
+    private val _currentTabId = MutableStateFlow(LibraryTabId.SONGS)
+    val currentLibraryTabId: StateFlow<LibraryTabId> = _currentTabId.asStateFlow()
+
+    fun onLibraryTabSelected(tabIndex: Int) {
+        _lastTabIndex.value = tabIndex
+        _libraryTabs.value.getOrNull(tabIndex)?.toLibraryTabIdOrNull()?.let { _currentTabId.value = it }
+    }
+
+    fun saveLibraryTabsOrder(tabs: List<String>) {
+        _libraryTabs.value = tabs
+        onLibraryTabSelected(_lastTabIndex.value.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))
+    }
+
+    fun resetLibraryTabsOrder() = saveLibraryTabsOrder(pestanasPorDefecto)
+
+    val libraryNavigationMode: StateFlow<String> =
+        MutableStateFlow(LibraryNavigationMode.TAB_ROW).asStateFlow()
+    val navBarCompactMode: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
+
+    // Hoja de orden
+    private val _isSortingSheetVisible = MutableStateFlow(false)
+    val isSortingSheetVisible: StateFlow<Boolean> = _isSortingSheetVisible.asStateFlow()
+    fun showSortingSheet() { _isSortingSheetVisible.value = true }
+    fun hideSortingSheet() { _isSortingSheetVisible.value = false }
+
+    val availableSortOptions: StateFlow<List<SortOption>> = _currentTabId.map { tab ->
+        when (tab) {
+            LibraryTabId.SONGS -> SortOption.SONGS
+            LibraryTabId.ALBUMS -> SortOption.ALBUMS
+            LibraryTabId.ARTISTS -> SortOption.ARTISTS
+            LibraryTabId.PLAYLISTS -> SortOption.PLAYLISTS
+            LibraryTabId.FOLDERS -> SortOption.FOLDERS
+            LibraryTabId.LIKED -> SortOption.LIKED
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SortOption.SONGS)
+
+    fun sortSongs(sortOption: SortOption, persist: Boolean = true) =
+        ui { it.copy(currentSongSortOption = sortOption) }
+    fun sortAlbums(sortOption: SortOption, persist: Boolean = true) =
+        ui { it.copy(currentAlbumSortOption = sortOption) }
+    fun sortArtists(sortOption: SortOption, persist: Boolean = true) =
+        ui { it.copy(currentArtistSortOption = sortOption) }
+    fun sortFavoriteSongs(sortOption: SortOption, persist: Boolean = true) =
+        ui { it.copy(currentFavoriteSortOption = sortOption) }
+    fun sortFolders(sortOption: SortOption, persist: Boolean = true) =
+        ui { it.copy(currentFolderSortOption = sortOption) }
+
+    // Vistas
+    fun setAlbumsListView(isList: Boolean) = ui { it.copy(isAlbumsListView = isList) }
+    fun setFoldersPlaylistView(isPlaylistView: Boolean) = ui { it.copy(isFoldersPlaylistView = isPlaylistView) }
+    fun setFoldersSource(source: FolderSource) = ui { it.copy(folderSource = source) }
+    fun setHideLocalMedia(hide: Boolean) = ui { it.copy(hideLocalMedia = hide) }
+    fun toggleStorageFilter() { /* sin filtro local/nube: todo viene del mismo canal */ }
+    fun navigateToFolder(path: String) { /* sin carpetas */ }
+    fun navigateBackFolder() { /* sin carpetas */ }
+
+    // Datos derivados del canal
+    val songCountFlow: StateFlow<Int> = CancionesCanal.canciones
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    val albumsFlow: StateFlow<ImmutableList<Album>> = CancionesCanal.canciones
+        .map { derivarAlbumes(it).toImmutableList() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, derivarAlbumes(emptyList()).toImmutableList())
+    val artistsFlow: StateFlow<ImmutableList<Artist>> = CancionesCanal.canciones
+        .map { derivarArtistas(it).toImmutableList() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, derivarArtistas(emptyList()).toImmutableList())
+
+    // Información de canción
+    private val _selectedSongForInfo = MutableStateFlow<Song?>(null)
+    val selectedSongForInfo: StateFlow<Song?> = _selectedSongForInfo.asStateFlow()
+    fun selectSongForInfo(song: Song) { _selectedSongForInfo.value = song }
+
+    // Selección
+    val playlistSelectionStateHolder = PlaylistSelectionStateHolder()
+
+    suspend fun getSongsForAlbums(albums: List<Album>): List<Song> {
+        val ids = albums.map { it.id }.toSet()
+        return CancionesCanal.canciones.value.filter { it.albumId in ids }
+    }
+
+    suspend fun getSongsForCurrentLibrarySelection(): List<Song> =
+        ordenarCanciones(CancionesCanal.canciones.value, LibraryStore.playerUiState.value.currentSongSortOption)
+
+    suspend fun getSongsForCurrentFavoriteSelection(): List<Song> =
+        ordenarCanciones(
+            CancionesCanal.canciones.value.filter { it.isFavorite },
+            LibraryStore.playerUiState.value.currentFavoriteSortOption
+        )
+
+    // Favoritos (en memoria)
+    private fun marcarFavoritas(ids: Set<String>, valor: Boolean?) {
+        CancionesCanal.actualizar { lista ->
+            lista.map { s -> if (s.id in ids) s.copy(isFavorite = valor ?: !s.isFavorite) else s }
+        }
+    }
+    fun toggleFavoriteSpecificSong(song: Song, removing: Boolean = false) =
+        marcarFavoritas(setOf(song.id), if (removing) false else null)
+    fun likeSelectedSongs(songs: List<Song>) = marcarFavoritas(songs.map { it.id }.toSet(), true)
+    fun unlikeSelectedSongs(songs: List<Song>) = marcarFavoritas(songs.map { it.id }.toSet(), false)
+
+    // Reproducción: se conecta en el paso 6
+    fun showAndPlaySong(
+        song: Song,
+        contextSongs: List<Song>,
+        queueName: String = "Current Context",
+        isVoluntaryPlay: Boolean = true,
+        cancelPendingQueueBuild: Boolean = true,
+        playlistId: String? = null,
+        indexInQueue: Int? = null
+    ) = pendiente()
+    fun showAndPlaySong(song: Song) = pendiente()
+    fun playSelectedSongs(songs: List<Song>) = pendiente()
+    fun addSelectedToQueue(songs: List<Song>) = pendiente()
+    fun addSelectedAsNext(songs: List<Song>) = pendiente()
+    fun playSelectedAlbums(albums: List<Album>) = pendiente()
+    fun addSelectedAlbumsToQueue(albums: List<Album>) = pendiente()
+    fun addSelectedAlbumsAsNext(albums: List<Album>) = pendiente()
+    fun addSongToQueue(song: Song) = pendiente()
+    fun addSongNextToQueue(song: Song) = pendiente()
+    fun shuffleAllSongs(queueName: String = "All Songs (Shuffled)") = pendiente()
+    fun shuffleFavoriteSongs() = pendiente()
+    fun shuffleRandomAlbum() = pendiente()
+    fun shuffleRandomArtist() = pendiente()
+
+    // No disponibles en esta app
+    fun deleteSelectedFromDevice(activity: android.app.Activity, songs: List<Song>, onComplete: () -> Unit) {
+        sendToast("Borrar del dispositivo no está disponible")
+        onComplete()
+    }
+    fun shareSelectedAsZip(songs: List<Song>) = sendToast("Compartir en ZIP no está disponible")
+    fun editSongMetadata(
+        song: Song,
+        newTitle: String,
+        newArtist: String,
+        newAlbum: String,
+        newAlbumArtist: String,
+        newComposer: String,
+        newGenre: String,
+        newLyrics: String,
+        newTrackNumber: Int,
+        newDiscNumber: Int?,
+        newReplayGainTrackGainDb: String? = null,
+        newReplayGainAlbumGainDb: String? = null,
+        coverArtUpdate: CoverArtUpdate?,
+    ) = sendToast("Editar metadatos no está disponible")
+    fun saveBatchMetadata(
+        songs: List<Song>,
+        title: String?,
+        artist: String?,
+        album: String?,
+        albumArtist: String?,
+        composer: String?,
+        genre: String?,
+        lyrics: String?,
+        trackNumber: Int?,
+        discNumber: Int?,
+        replayGainTrackGainDb: String?,
+        replayGainAlbumGainDb: String?,
+        coverArtUpdate: CoverArtUpdate?
+    ) = sendToast("Editar metadatos no está disponible")
+
+    // IA: no existe en esta app
+    val isGeneratingAiPlaylist: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
+    val aiError: StateFlow<String?> = MutableStateFlow<String?>(null).asStateFlow()
+    fun generateAiPlaylist(
+        prompt: String,
+        minLength: Int,
+        maxLength: Int,
+        saveAsPlaylist: Boolean = false,
+        playlistName: String? = null
+    ) { /* sin IA */ }
+    fun clearAiPlaylistError() { /* sin IA */ }
+    // ===== fin 5e-1 =====
 }
