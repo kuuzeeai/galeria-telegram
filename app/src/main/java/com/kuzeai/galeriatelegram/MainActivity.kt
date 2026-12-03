@@ -330,6 +330,9 @@ fun Pantalla() {
                         }
                     )
                 }
+                if (musicaActiva && !verAjustes && pestana == 3) {
+                    MiniReproductor(Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp).zIndex(2f))
+                }
                 BarraInferior(
                     seleccion = if (verAjustes) -1 else if (pestana == 3) 3 else 0,
                     mostrarBusqueda = pestana == 0 && !verAjustes,

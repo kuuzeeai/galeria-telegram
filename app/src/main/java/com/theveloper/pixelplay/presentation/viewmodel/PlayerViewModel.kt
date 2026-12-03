@@ -37,7 +37,15 @@ class PlayerViewModel : ViewModel() {
     val multiSelectionStateHolder = MultiSelectionStateHolder()
 
     // Se conecta con el reproductor real en el paso 6.
-    val stablePlayerState: StateFlow<StablePlayerState> = MutableStateFlow(StablePlayerState()).asStateFlow()
+    // PASO-5G0: refleja lo que suena de verdad (ControlMusica)
+    val stablePlayerState: StateFlow<StablePlayerState> = com.kuzeai.galeriatelegram.ControlMusica.estado.map { e ->
+        StablePlayerState(
+            currentSong = e.id?.let { id -> CancionesCanal.canciones.value.firstOrNull { it.id == id } },
+            isPlaying = e.sonando,
+            playWhenReady = e.sonando,
+            totalDuration = e.duracion
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, StablePlayerState())
 
     val favoriteSongIds: StateFlow<Set<String>> = CancionesCanal.canciones
         .map { lista -> lista.filter { it.isFavorite }.map { it.id }.toSet() }
