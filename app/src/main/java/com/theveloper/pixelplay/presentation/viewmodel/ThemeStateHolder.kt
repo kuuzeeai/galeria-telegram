@@ -10,4 +10,6 @@ class ThemeStateHolder {
 
     fun getAlbumColorSchemeFlow(uriString: String, eager: Boolean = true): StateFlow<ColorSchemePair?> =
         sinColores.asStateFlow()
+
+    fun ensureAlbumColorScheme(uriString: String) { /* sin colores por álbum todavía */ }
 }
