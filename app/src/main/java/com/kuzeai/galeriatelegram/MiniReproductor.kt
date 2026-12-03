@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
-/** Burbuja flotante de reproducción (mini-reproductor) con el estilo de PixelPlayer. */
+/** Burbuja flotante de reproducción (mini-reproductor) con el estilo de PixelPlayer. PASO-5G: tamaño reducido. */
 @Composable
 fun MiniReproductor(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
@@ -69,11 +69,11 @@ fun MiniReproductor(modifier: Modifier = Modifier) {
             color = esquema.primaryContainer,
             contentColor = esquema.onPrimaryContainer,
             shadowElevation = 6.dp,
-            modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(72.dp)
+            modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(64.dp)
         ) {
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(56.dp).clip(CircleShape).background(esquema.secondaryContainer),
+                    Modifier.size(50.dp).clip(CircleShape).background(esquema.secondaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     if (portada != null) {
@@ -90,28 +90,28 @@ fun MiniReproductor(modifier: Modifier = Modifier) {
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(
                         e.titulo,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         modifier = Modifier.basicMarquee()
                     )
                     Text(
                         e.artista,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         color = esquema.onPrimaryContainer.copy(alpha = 0.7f)
                     )
                 }
-                BotonMini(Icons.Rounded.SkipPrevious, "Anterior", 44.dp, esquema.surface, esquema.onSurface) {
+                BotonMini(Icons.Rounded.SkipPrevious, "Anterior", 40.dp, esquema.surface, esquema.onSurface) {
                     ControlMusica.anterior(ctx)
                 }
                 Spacer(Modifier.width(6.dp))
                 BotonMini(
                     if (e.sonando) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     if (e.sonando) "Pausar" else "Reproducir",
-                    56.dp, esquema.primary, esquema.onPrimary
+                    50.dp, esquema.primary, esquema.onPrimary
                 ) { ControlMusica.alternar(ctx) }
                 Spacer(Modifier.width(6.dp))
-                BotonMini(Icons.Rounded.SkipNext, "Siguiente", 44.dp, esquema.surface, esquema.onSurface) {
+                BotonMini(Icons.Rounded.SkipNext, "Siguiente", 40.dp, esquema.surface, esquema.onSurface) {
                     ControlMusica.siguiente(ctx)
                 }
             }
@@ -136,7 +136,7 @@ private fun BotonMini(
         modifier = Modifier.size(tamano)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icono, contentDescription = descripcion, modifier = Modifier.size(24.dp))
+            Icon(icono, contentDescription = descripcion, modifier = Modifier.size(22.dp))
         }
     }
 }
