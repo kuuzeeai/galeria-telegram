@@ -37,37 +37,11 @@ private fun textoTam(bytes: Long): String {
 
 private fun textoCanciones(n: Int): String = if (n == 1) "1 canción" else "$n canciones"
 
-/** Pestaña Música (PASO-5E2): biblioteca de PixelPlayer y botón para subir música. */
+/** Pestaña Música (PASO-5F): la biblioteca de PixelPlayer; el engranaje abre "Subir música". */
 @Composable
 fun PantallaMusica(modifier: Modifier = Modifier, activa: Boolean) {
-    val ctx = LocalContext.current
-    val navController = androidx.navigation.compose.rememberNavController()
-    var verSubida by remember { mutableStateOf(false) }
-    LaunchedEffect(activa) {
-        if (activa) {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CancionesCanal.cargar(ctx) }
-            DatosMusica.iniciar(ctx)
-        }
-    }
-    Column(modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(onClick = { verSubida = true }) { Text("Subir música") }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            com.theveloper.pixelplay.presentation.screens.LibraryScreen(navController)
-        }
-    }
-    if (verSubida) {
-        ModalBottomSheet(onDismissRequest = { verSubida = false }) {
-            Column(
-                Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())
-            ) {
-                PanelSubidaMusica(activa)
-            }
-        }
+    Box(modifier.fillMaxSize()) {
+        BibliotecaMusica(activa)
     }
 }
 

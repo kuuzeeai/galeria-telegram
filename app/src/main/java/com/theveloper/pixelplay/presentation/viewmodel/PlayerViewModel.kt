@@ -218,18 +218,12 @@ class PlayerViewModel : ViewModel() {
         indexInQueue: Int? = null
     ) = reproducirLista(contextSongs, song)
     fun showAndPlaySong(song: Song) = pendiente()
-    fun playSelectedSongs(songs: List<Song>) = pendiente()
     fun addSelectedToQueue(songs: List<Song>) = pendiente()
     fun addSelectedAsNext(songs: List<Song>) = pendiente()
-    fun playSelectedAlbums(albums: List<Album>) = pendiente()
     fun addSelectedAlbumsToQueue(albums: List<Album>) = pendiente()
     fun addSelectedAlbumsAsNext(albums: List<Album>) = pendiente()
     fun addSongToQueue(song: Song) = pendiente()
     fun addSongNextToQueue(song: Song) = pendiente()
-    fun shuffleAllSongs(queueName: String = "All Songs (Shuffled)") = pendiente()
-    fun shuffleFavoriteSongs() = pendiente()
-    fun shuffleRandomAlbum() = pendiente()
-    fun shuffleRandomArtist() = pendiente()
 
     // No disponibles en esta app
     fun deleteSelectedFromDevice(activity: android.app.Activity, songs: List<Song>, onComplete: () -> Unit) {
@@ -319,4 +313,38 @@ class PlayerViewModel : ViewModel() {
         song
     )
     // ===== fin 5e-2 =====
+
+    // ===== 5f: reproducción básica y detalle (marcador: PASO-5F) =====
+    private fun reproducirTodas(lista: List<Song>, mezclar: Boolean) {
+        val l = if (mezclar) lista.shuffled() else lista
+        if (l.isNotEmpty()) com.kuzeai.galeriatelegram.ControlMusica.reproducir(PixelPlayApplication.instance, l, 0)
+    }
+
+    fun collapsePlayerSheet(resetPredictiveState: Boolean = true) { /* sin hoja del reproductor todavía */ }
+
+    fun playSongsShuffled(
+        songsToPlay: List<Song>,
+        queueName: String = "None",
+        playlistId: String? = null,
+        startAtZero: Boolean = false
+    ) = reproducirTodas(songsToPlay, true)
+
+    fun shuffleAllSongs(queueName: String = "All Songs (Shuffled)") =
+        reproducirTodas(CancionesCanal.canciones.value, true)
+    fun shuffleFavoriteSongs() =
+        reproducirTodas(CancionesCanal.canciones.value.filter { it.isFavorite }, true)
+    fun shuffleRandomAlbum() {
+        val lista = CancionesCanal.canciones.value
+        derivarAlbumes(lista).randomOrNull()?.let { a -> reproducirTodas(lista.filter { it.albumId == a.id }, false) }
+    }
+    fun shuffleRandomArtist() {
+        val lista = CancionesCanal.canciones.value
+        derivarArtistas(lista).randomOrNull()?.let { a -> reproducirTodas(lista.filter { it.artistId == a.id }, true) }
+    }
+    fun playSelectedSongs(songs: List<Song>) = reproducirTodas(songs, false)
+    fun playSelectedAlbums(albums: List<Album>) {
+        val ids = albums.map { it.id }.toSet()
+        reproducirTodas(CancionesCanal.canciones.value.filter { it.albumId in ids }, false)
+    }
+    // ===== fin 5f =====
 }
