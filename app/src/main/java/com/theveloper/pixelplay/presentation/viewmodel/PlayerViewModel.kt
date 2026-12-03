@@ -216,7 +216,7 @@ class PlayerViewModel : ViewModel() {
         cancelPendingQueueBuild: Boolean = true,
         playlistId: String? = null,
         indexInQueue: Int? = null
-    ) = pendiente()
+    ) = reproducirLista(contextSongs, song)
     fun showAndPlaySong(song: Song) = pendiente()
     fun playSelectedSongs(songs: List<Song>) = pendiente()
     fun addSelectedToQueue(songs: List<Song>) = pendiente()
@@ -280,4 +280,39 @@ class PlayerViewModel : ViewModel() {
     ) { /* sin IA */ }
     fun clearAiPlaylistError() { /* sin IA */ }
     // ===== fin 5e-1 =====
+
+    // ===== 5e-2: pestañas de la biblioteca (marcador: PASO-5E2) =====
+    val themeStateHolder = ThemeStateHolder()
+
+    private val _scrollToIndexEvent = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val scrollToIndexEvent: kotlinx.coroutines.flow.SharedFlow<Int> = _scrollToIndexEvent
+
+    fun requestLocateCurrentSong() { /* se conecta con el reproductor en el paso 6 */ }
+
+    private fun reproducirLista(lista: List<Song>, song: Song) {
+        val indice = lista.indexOfFirst { it.id == song.id }
+        if (indice >= 0) com.kuzeai.galeriatelegram.ControlMusica.reproducir(PixelPlayApplication.instance, lista, indice)
+    }
+
+    fun showAndPlaySongFromLibrary(
+        song: Song,
+        queueName: String = "Library",
+        isVoluntaryPlay: Boolean = true
+    ) = reproducirLista(
+        ordenarCanciones(CancionesCanal.canciones.value, LibraryStore.playerUiState.value.currentSongSortOption),
+        song
+    )
+
+    fun showAndPlaySongFromFavorites(
+        song: Song,
+        queueName: String = "Liked Songs",
+        isVoluntaryPlay: Boolean = true
+    ) = reproducirLista(
+        ordenarCanciones(
+            CancionesCanal.canciones.value.filter { it.isFavorite },
+            LibraryStore.playerUiState.value.currentFavoriteSortOption
+        ),
+        song
+    )
+    // ===== fin 5e-2 =====
 }

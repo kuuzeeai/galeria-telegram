@@ -37,31 +37,36 @@ private fun textoTam(bytes: Long): String {
 
 private fun textoCanciones(n: Int): String = if (n == 1) "1 canción" else "$n canciones"
 
-/** Pestaña Música: sube a Telegram la música del teléfono que pesa más de 2 MB. */
+/** Pestaña Música (PASO-5E2): biblioteca de PixelPlayer y botón para subir música. */
 @Composable
 fun PantallaMusica(modifier: Modifier = Modifier, activa: Boolean) {
+    val ctx = LocalContext.current
+    val navController = androidx.navigation.compose.rememberNavController()
+    var verSubida by remember { mutableStateOf(false) }
+    LaunchedEffect(activa) {
+        if (activa) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CancionesCanal.cargar(ctx) }
+            DatosMusica.iniciar(ctx)
+        }
+    }
     Column(modifier.fillMaxSize()) {
-        Spacer(
-            Modifier.fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(MaterialTheme.colorScheme.surface)
-        )
-        Column(
-            Modifier.fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.End
         ) {
-            Column(Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 4.dp)) {
-                Text("Música", style = MaterialTheme.typography.headlineLargeEmphasized)
-                Text(
-                    "Canciones de más de 2 MB",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            TextButton(onClick = { verSubida = true }) { Text("Subir música") }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            com.theveloper.pixelplay.presentation.screens.LibraryScreen(navController)
+        }
+    }
+    if (verSubida) {
+        ModalBottomSheet(onDismissRequest = { verSubida = false }) {
+            Column(
+                Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())
+            ) {
+                PanelSubidaMusica(activa)
             }
-            PanelSubidaMusica(activa)
-            ListaCancionesPrueba(activa)
         }
     }
 }
