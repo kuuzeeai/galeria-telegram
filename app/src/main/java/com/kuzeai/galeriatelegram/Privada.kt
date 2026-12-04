@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,7 +35,8 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -104,6 +107,8 @@ object Privada {
 internal fun Modifier.alZoomConDosDedos(alZoom: () -> Unit): Modifier {
     val actual by rememberUpdatedState(alZoom)
     return pointerInput(Unit) {
+        // Hay que separar mucho los dedos (casi el doble y al menos 130 dp) para no abrirla sin querer
+        val minimo = 130.dp.toPx()
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             var inicial = 0f
@@ -115,7 +120,7 @@ internal fun Modifier.alZoomConDosDedos(alZoom: () -> Unit): Modifier {
                     val d = (activos[0].position - activos[1].position).getDistance()
                     if (inicial == 0f) {
                         inicial = d
-                    } else if (d > inicial * 1.4f) {
+                    } else if (d > inicial * 1.8f && d - inicial > minimo) {
                         disparado = true
                         actual()
                     }
@@ -181,6 +186,34 @@ fun PantallaPrivada(
     }
 }
 
+/** Campo de contraseña con el mismo estilo del buscador: redondo, relleno y sin línea. */
+@Composable
+private fun CampoClave(
+    valor: String,
+    alCambiar: (String) -> Unit,
+    etiqueta: String,
+    fondo: Color,
+    transformacion: VisualTransformation = PasswordVisualTransformation(),
+    extremo: (@Composable () -> Unit)? = null
+) {
+    TextField(
+        value = valor,
+        onValueChange = alCambiar,
+        singleLine = true,
+        shape = CircleShape,
+        placeholder = { Text(etiqueta) },
+        visualTransformation = transformacion,
+        trailingIcon = extremo,
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedContainerColor = fondo,
+            unfocusedContainerColor = fondo
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
 @Composable
 private fun PuertaPrivada(nueva: Boolean, alEnviar: (String, String) -> String?, alCerrar: () -> Unit) {
     var clave by remember { mutableStateOf("") }
@@ -207,24 +240,22 @@ private fun PuertaPrivada(nueva: Boolean, alEnviar: (String, String) -> String?,
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(Modifier.height(20.dp))
-        OutlinedTextField(
-            value = clave,
-            onValueChange = { clave = it; error = null },
-            singleLine = true,
-            label = { Text("Contraseña") },
-            visualTransformation = transformacion,
-            trailingIcon = { TextButton(onClick = { ver = !ver }) { Text(if (ver) "Ocultar" else "Ver") } },
-            modifier = Modifier.fillMaxWidth()
+        CampoClave(
+            valor = clave,
+            alCambiar = { clave = it; error = null },
+            etiqueta = "Contraseña",
+            fondo = MaterialTheme.colorScheme.surfaceContainerHigh,
+            transformacion = transformacion,
+            extremo = { TextButton(onClick = { ver = !ver }) { Text(if (ver) "Ocultar" else "Ver") } }
         )
         if (nueva) {
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = repetir,
-                onValueChange = { repetir = it; error = null },
-                singleLine = true,
-                label = { Text("Repite la contraseña") },
-                visualTransformation = transformacion,
-                modifier = Modifier.fillMaxWidth()
+            CampoClave(
+                valor = repetir,
+                alCambiar = { repetir = it; error = null },
+                etiqueta = "Repite la contraseña",
+                fondo = MaterialTheme.colorScheme.surfaceContainerHigh,
+                transformacion = transformacion
             )
         }
         error?.let {
@@ -398,21 +429,17 @@ private fun ContenidoPrivada(
             title = { Text("Cambiar contraseña") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = nueva,
-                        onValueChange = { nueva = it },
-                        singleLine = true,
-                        label = { Text("Contraseña nueva") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
+                    CampoClave(
+                        valor = nueva,
+                        alCambiar = { nueva = it },
+                        etiqueta = "Contraseña nueva",
+                        fondo = MaterialTheme.colorScheme.surfaceContainerHighest
                     )
-                    OutlinedTextField(
-                        value = repetida,
-                        onValueChange = { repetida = it },
-                        singleLine = true,
-                        label = { Text("Repite la contraseña") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
+                    CampoClave(
+                        valor = repetida,
+                        alCambiar = { repetida = it },
+                        etiqueta = "Repite la contraseña",
+                        fondo = MaterialTheme.colorScheme.surfaceContainerHighest
                     )
                 }
             },
