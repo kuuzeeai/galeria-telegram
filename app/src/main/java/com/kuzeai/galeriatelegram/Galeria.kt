@@ -184,7 +184,8 @@ fun Galeria(
     favoritos: Set<Long>,
     alFavorito: (ItemGaleria) -> Unit,
     albumes: Map<String, Set<Long>>,
-    guardarAlbumes: (Map<String, Set<Long>>) -> Unit
+    guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
+    alPrivada: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var abierto by remember { mutableStateOf<ItemGaleria?>(null) }
@@ -262,7 +263,7 @@ fun Galeria(
                     }
                 }
             },
-            modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+            modifier = Modifier.fillMaxSize().alZoomConDosDedos(alPrivada).pointerInput(Unit) {
                 // Deslizar a un lado u otro cambia entre Todo, Fotos y Videos
                 var total = 0f
                 val umbral = 80.dp.toPx()

@@ -185,6 +185,35 @@ fun Pantalla() {
     val cuadricula = rememberLazyGridState()
     var favoritos by remember { mutableStateOf(Favoritos.leer(ctx)) }
     var albumes by remember { mutableStateOf(Carpetas.leer(ctx)) }
+    // Carpeta privada: lo que está dentro se esconde de Galería, Álbumes, Favoritos y la búsqueda
+    var privados by remember { mutableStateOf(Privada.leer(ctx)) }
+    var verPrivada by remember { mutableStateOf(false) }
+    val guardarPrivados = { nuevo: Set<Long> ->
+        privados = nuevo
+        Privada.guardar(ctx, nuevo)
+    }
+    val visibles = remember(elementos, privados) {
+        if (privados.isEmpty()) elementos else elementos?.filter { it.id !in privados }
+    }
+    // Las pantallas normales solo ven la lista sin privados; al devolver una lista cambiada
+    // (por ejemplo tras borrar) se vuelven a unir los privados para no perderlos
+    val alCargarVisibles = { nuevos: List<ItemGaleria> ->
+        elementos = if (privados.isEmpty() || nuevos.any { it.id in privados }) nuevos
+        else (nuevos + (elementos ?: emptyList()).filter { it.id in privados }).sortedByDescending { it.id }
+    }
+    // Al salir de la app (o bloquear el teléfono) la carpeta privada se cierra sola
+    val actividad = remember(ctx) {
+        var c = ctx
+        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        c as? ComponentActivity
+    }
+    androidx.compose.runtime.DisposableEffect(actividad) {
+        val vigilante = androidx.lifecycle.LifecycleEventObserver { _, evento ->
+            if (evento == androidx.lifecycle.Lifecycle.Event.ON_STOP) verPrivada = false
+        }
+        actividad?.lifecycle?.addObserver(vigilante)
+        onDispose { actividad?.lifecycle?.removeObserver(vigilante) }
+    }
     val alFavorito = { x: ItemGaleria ->
         favoritos = if (x.id in favoritos) favoritos - x.id else favoritos + x.id
         Favoritos.guardar(ctx, favoritos)
@@ -240,8 +269,8 @@ fun Pantalla() {
                 CapaPestana(!verAjustes && pestana == 0, progresoAtras) {
                     Galeria(
                         modifier = Modifier.fillMaxSize(),
-                        elementos = elementos,
-                        alCargar = { elementos = it },
+                        elementos = visibles,
+                        alCargar = alCargarVisibles,
                         cuadricula = cuadricula,
                         busqueda = busqueda,
                         alCerrarBusqueda = { busqueda = false },
@@ -249,15 +278,16 @@ fun Pantalla() {
                         favoritos = favoritos,
                         alFavorito = alFavorito,
                         albumes = albumes,
-                        guardarAlbumes = guardarAlbumes
+                        guardarAlbumes = guardarAlbumes,
+                        alPrivada = { busqueda = false; verPrivada = true }
                     )
                 }
                 CapaPestana(!verAjustes && pestana == 1, progresoAtras) {
                     Albumes(
                         modifier = Modifier.fillMaxSize(),
                         activa = !verAjustes && pestana == 1,
-                        elementos = elementos,
-                        alCargar = { elementos = it },
+                        elementos = visibles,
+                        alCargar = alCargarVisibles,
                         favoritos = favoritos,
                         alFavorito = alFavorito,
                         albumes = albumes,
@@ -267,8 +297,8 @@ fun Pantalla() {
                 CapaPestana(!verAjustes && pestana == 2, progresoAtras) {
                     PantallaFavoritos(
                         modifier = Modifier.fillMaxSize(),
-                        elementos = elementos,
-                        alCargar = { elementos = it },
+                        elementos = visibles,
+                        alCargar = alCargarVisibles,
                         favoritos = favoritos,
                         alFavorito = alFavorito,
                         albumes = albumes,
@@ -292,6 +322,20 @@ fun Pantalla() {
                     alBuscar = { busqueda = !busqueda },
                     modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f)
                 )
+                if (verPrivada) {
+                    PantallaPrivada(
+                        modifier = Modifier.zIndex(3f),
+                        elementos = elementos,
+                        alCargar = { elementos = it },
+                        privados = privados,
+                        alCambiarPrivados = guardarPrivados,
+                        favoritos = favoritos,
+                        alFavorito = alFavorito,
+                        albumes = albumes,
+                        guardarAlbumes = guardarAlbumes,
+                        alCerrar = { verPrivada = false }
+                    )
+                }
             } else {
                 PantallaAcceso(estado, cargando, error)
             }

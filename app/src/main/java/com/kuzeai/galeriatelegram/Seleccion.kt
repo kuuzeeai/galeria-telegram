@@ -64,6 +64,7 @@ internal fun CuadriculaSeleccionable(
     guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
     albumActual: String? = null,
     cabecera: (@Composable () -> Unit)? = null,
+    alSacar: ((List<ItemGaleria>) -> Unit)? = null,
     alTocar: (ItemGaleria) -> Unit
 ) {
     var marcados by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -92,6 +93,7 @@ internal fun CuadriculaSeleccionable(
                 albumes = albumes,
                 guardarAlbumes = guardarAlbumes,
                 albumActual = albumActual,
+                alSacar = alSacar,
                 alTodo = { marcados = lista.map { it.id }.toSet() },
                 alSalir = { marcados = emptySet() }
             )
@@ -108,6 +110,7 @@ private fun BarraSeleccion(
     albumes: Map<String, Set<Long>>,
     guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
     albumActual: String?,
+    alSacar: ((List<ItemGaleria>) -> Unit)?,
     alTodo: () -> Unit,
     alSalir: () -> Unit
 ) {
@@ -229,6 +232,14 @@ private fun BarraSeleccion(
             }
             IconButton(onClick = { nueva = ""; dialogo = 1 }, enabled = !ocupado) {
                 Icon(painterResource(R.drawable.ic_almacen), contentDescription = "Agregar al álbum")
+            }
+            if (alSacar != null) {
+                IconButton(onClick = { alSacar(elegidos); alSalir() }, enabled = !ocupado) {
+                    Icon(
+                        painterResource(R.drawable.ic_candado_abierto),
+                        contentDescription = "Sacar de la carpeta privada"
+                    )
+                }
             }
             IconButton(onClick = { dialogo = 2 }, enabled = !ocupado) {
                 Icon(painterResource(R.drawable.ic_borrar), contentDescription = "Eliminar")
