@@ -1,6 +1,8 @@
 package com.theveloper.pixelplay.presentation.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -31,12 +33,13 @@ fun ReproductorCompleto(
     val pareja by playerViewModel.themeStateHolder.activePlayerColorSchemePair.collectAsStateWithLifecycle()
     val oscuro = isSystemInDarkTheme()
     val esquema = pareja?.let { if (oscuro) it.dark else it.light } ?: MaterialTheme.colorScheme
+    val fondoReproductor by animateColorAsState(esquema.primaryContainer, tween(400), label = "fondoReproductor")
 
     BackHandler(onBack = onCollapse)
 
     MaterialTheme(colorScheme = esquema, shapes = MaterialTheme.shapes, typography = MaterialTheme.typography) {
         CompositionLocalProvider(LocalMaterialTheme provides esquema) {
-            Box(modifier.fillMaxSize().background(esquema.surface)) {
+            Box(modifier.fillMaxSize().background(fondoReproductor)) {
                 FullPlayerContent(
                     currentSong = estable.currentSong,
                     currentPlaybackQueue = cola,
@@ -47,7 +50,7 @@ fun ReproductorCompleto(
                     repeatMode = estable.repeatMode,
                     expansionFractionProvider = { 1f },
                     currentSheetState = PlayerSheetState.EXPANDED,
-                    carouselStyle = CarouselStyle.ONE_PEEK,
+                    carouselStyle = CarouselStyle.NO_PEEK,
                     loadingTweaks = FullPlayerLoadingTweaks(),
                     playerViewModel = playerViewModel,
                     currentPositionProvider = { posicion },
