@@ -214,6 +214,9 @@ class PlayerViewModel : ViewModel() {
         CancionesCanal.actualizar { lista ->
             lista.map { s -> if (s.id in ids) s.copy(isFavorite = valor ?: !s.isFavorite) else s }
         }
+        com.kuzeai.galeriatelegram.AlmacenMusica.guardarFavoritos(
+            CancionesCanal.canciones.value.filter { it.isFavorite }.map { it.id }.toSet()
+        )
     }
     fun toggleFavoriteSpecificSong(song: Song, removing: Boolean = false) =
         marcarFavoritas(setOf(song.id), if (removing) false else null)

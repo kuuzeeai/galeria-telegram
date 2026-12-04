@@ -69,7 +69,7 @@ object CancionesCanal {
                 }
                 ultimo = msgs.last().id
             }
-            _canciones.value = lista
+            _canciones.value = AlmacenMusica.aplicarFavoritos(lista)
             return if (lista.isEmpty()) "Tu canal no tiene música" else "${lista.size} canciones leídas de tu canal"
         } catch (e: CancellationException) {
             throw e

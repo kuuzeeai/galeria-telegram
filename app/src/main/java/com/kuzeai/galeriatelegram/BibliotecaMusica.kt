@@ -35,6 +35,7 @@ import com.theveloper.pixelplay.presentation.navigation.Screen
 import com.theveloper.pixelplay.presentation.screens.AlbumDetailScreen
 import com.theveloper.pixelplay.presentation.screens.ArtistDetailScreen
 import com.theveloper.pixelplay.presentation.screens.LibraryScreen
+import com.theveloper.pixelplay.presentation.screens.PlaylistDetailScreen
 import com.theveloper.pixelplay.presentation.viewmodel.PlayerViewModel
 import com.theveloper.pixelplay.presentation.viewmodel.PlaylistViewModel
 import kotlinx.coroutines.Dispatchers
@@ -98,8 +99,18 @@ fun BibliotecaMusica(activa: Boolean) {
                 playlistViewModel = playlistViewModel
             )
         }
+        composable(
+            route = Screen.PlaylistDetail.route,
+            arguments = listOf(navArgument("playlistId") { type = NavType.StringType })
+        ) { entrada ->
+            PlaylistDetailScreen(
+                playlistId = entrada.arguments?.getString("playlistId") ?: "",
+                navController = navController,
+                playerViewModel = playerViewModel,
+                playlistViewModel = playlistViewModel
+            )
+        }
         for (ruta in listOf(
-            Screen.PlaylistDetail.route,
             Screen.GenreDetail.route,
             Screen.SettingsCategory.route
         )) {

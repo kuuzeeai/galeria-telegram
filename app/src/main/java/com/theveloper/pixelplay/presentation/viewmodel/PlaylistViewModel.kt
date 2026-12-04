@@ -1,6 +1,10 @@
 package com.theveloper.pixelplay.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import com.theveloper.pixelplay.data.model.Playlist
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +25,19 @@ data class PlaylistUiState(
 /** Versión propia: las playlists viven en memoria. El guardado en disco llega en un paso posterior. */
 class PlaylistViewModel : ViewModel() {
 
-    private val _uiState = MutableStateFlow(PlaylistUiState())
+    // PASO-6E1: las playlists se leen del teléfono al abrir y se guardan en cada cambio
+    private val _uiState = MutableStateFlow(
+        PlaylistUiState(playlists = com.kuzeai.galeriatelegram.AlmacenMusica.leerPlaylists())
+    )
     val uiState: StateFlow<PlaylistUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            _uiState.map { it.playlists }.distinctUntilChanged().collect { lista ->
+                com.kuzeai.galeriatelegram.AlmacenMusica.guardarPlaylists(lista)
+            }
+        }
+    }
 
     fun createPlaylist(
         name: String,
@@ -78,6 +93,24 @@ class PlaylistViewModel : ViewModel() {
             state.copy(playlists = state.playlists.map { p ->
                 if (p.id !in playlistIds) p
                 else p.copy(songIds = (p.songIds + songIds).distinct(), lastModified = System.currentTimeMillis())
+            })
+        }
+    }
+
+    fun removeSongFromPlaylist(playlistId: String, songId: String) {
+        _uiState.update { state ->
+            state.copy(playlists = state.playlists.map { p ->
+                if (p.id == playlistId) p.copy(songIds = p.songIds - songId, lastModified = System.currentTimeMillis())
+                else p
+            })
+        }
+    }
+
+    fun renamePlaylist(playlistId: String, name: String) {
+        _uiState.update { state ->
+            state.copy(playlists = state.playlists.map { p ->
+                if (p.id == playlistId) p.copy(name = name, lastModified = System.currentTimeMillis())
+                else p
             })
         }
     }
