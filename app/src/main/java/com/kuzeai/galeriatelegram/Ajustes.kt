@@ -31,8 +31,6 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -51,9 +49,7 @@ fun Ajustes(
     alVolver: () -> Unit = {},
     favoritos: Set<Long> = emptySet(),
     albumes: Map<String, Set<Long>> = emptyMap(),
-    alRestaurar: (DatosGuardados) -> Unit = {},
-    musicaActiva: Boolean = false,
-    alMusica: (Boolean) -> Unit = {}
+    alRestaurar: (DatosGuardados) -> Unit = {}
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
@@ -101,51 +97,12 @@ fun Ajustes(
                 PanelReproduccion()
             }
             TarjetaAjuste(
-                titulo = "Música",
-                icono = R.drawable.ic_musica,
-                forma = MaterialShapes.Cookie12Sided.toShape(),
-                desplegable = true
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Activar música",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = musicaActiva,
-                        onCheckedChange = alMusica,
-                        thumbContent = if (musicaActiva) {
-                            { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(SwitchDefaults.IconSize)) }
-                        } else null
-                    )
-                }
-                Text(
-                    "Activado: aparece la pestaña Música en la barra de abajo y un apartado de copia de " +
-                        "seguridad para tu música.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                if (musicaActiva) PanelAutomaticoMusica()
-            }
-            if (musicaActiva) {
-                TarjetaAjuste(
-                    titulo = "Copia de música",
-                    icono = R.drawable.ic_nube,
-                    forma = MaterialShapes.Cookie9Sided.toShape(),
-                    desplegable = true
-                ) {
-                    PanelSubidaMusica(activa = true)
-                    SubSeccion("Descargar todo") { PanelRespaldoMusica() }
-                }
-            }
-            TarjetaAjuste(
                 titulo = "Almacenamiento",
                 icono = R.drawable.ic_almacen,
                 forma = MaterialShapes.Sunny.toShape(),
                 desplegable = true
             ) {
                 BarraAlmacenamiento()
-                UsoPorTipo()
                 BotonLimpiar()
                 PanelLiberar()
                 SubSeccion("Carpetas del dispositivo") { PanelCarpetas() }

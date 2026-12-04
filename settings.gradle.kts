@@ -10,9 +10,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io") {
-            content { includeGroup("com.github.racra") }
-        }
     }
 }
 rootProject.name = "GaleriaTelegram"

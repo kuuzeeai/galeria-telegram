@@ -94,12 +94,10 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         reconectarTelegram()
         Automatico.asegurar(applicationContext)
-        AutomaticoMusica.asegurar(applicationContext)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        com.theveloper.pixelplay.PixelPlayApplication.instance = application
         enableEdgeToEdge()
         TelegramAuth.iniciar(applicationContext)
         setContent {
@@ -166,13 +164,9 @@ fun Pantalla() {
     val estado by TelegramAuth.estado.collectAsState()
     val cargando by TelegramAuth.cargando.collectAsState()
     val error by TelegramAuth.error.collectAsState()
-    // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Favoritos, 3 = Música; Ajustes se abre desde la Galería
+    // 0 = Galería (pantalla principal), 1 = Álbumes, 2 = Favoritos; Ajustes se abre desde la Galería
     var pestana by rememberSaveable { mutableIntStateOf(0) }
-    // Filtro de la burbuja de la Galería: 0 = Todo (por defecto), 1 = Fotos, 2 = Videos
-    var filtro by rememberSaveable { mutableIntStateOf(0) }
     var verAjustes by rememberSaveable { mutableStateOf(false) }
-    // Interruptor de Ajustes > Música: muestra u oculta la pestaña Música
-    var musicaActiva by remember { mutableStateOf(AjusteMusica.activa(ctx)) }
     // Atrás con vista previa: desde Ajustes vuelve a donde estabas; desde Álbumes o Favoritos
     // vuelve a la Galería; desde la Galería sale de la app
     var progresoAtras by remember { mutableFloatStateOf(0f) }
@@ -237,27 +231,6 @@ fun Pantalla() {
         RespaldoDatos.subir(ctx, favoritos, albumes)
     }
 
-    // Burbuja de arriba: Todo, Fotos, Videos, Álbumes o Favoritos
-    val vista = when (pestana) {
-        1 -> 3
-        2 -> 4
-        else -> filtro
-    }
-    val burbuja: @Composable () -> Unit = {
-        BurbujaVista(
-            vista = vista,
-            alElegir = { v ->
-                busqueda = false
-                verAjustes = false
-                when (v) {
-                    3 -> { pestana = 1 }
-                    4 -> { pestana = 2 }
-                    else -> { filtro = v; pestana = 0 }
-                }
-            }
-        )
-    }
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -273,9 +246,6 @@ fun Pantalla() {
                         busqueda = busqueda,
                         alCerrarBusqueda = { busqueda = false },
                         alAjustes = { busqueda = false; verAjustes = true },
-                        filtro = filtro,
-                        alFiltrar = { filtro = it },
-                        burbuja = burbuja,
                         favoritos = favoritos,
                         alFavorito = alFavorito,
                         albumes = albumes,
@@ -286,7 +256,6 @@ fun Pantalla() {
                     Albumes(
                         modifier = Modifier.fillMaxSize(),
                         activa = !verAjustes && pestana == 1,
-                        burbuja = burbuja,
                         elementos = elementos,
                         alCargar = { elementos = it },
                         favoritos = favoritos,
@@ -298,7 +267,6 @@ fun Pantalla() {
                 CapaPestana(!verAjustes && pestana == 2, progresoAtras) {
                     PantallaFavoritos(
                         modifier = Modifier.fillMaxSize(),
-                        burbuja = burbuja,
                         elementos = elementos,
                         alCargar = { elementos = it },
                         favoritos = favoritos,
@@ -307,38 +275,19 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes
                     )
                 }
-                if (musicaActiva) {
-                    CapaPestana(!verAjustes && pestana == 3, progresoAtras) {
-                        PantallaMusica(
-                            modifier = Modifier.fillMaxSize(),
-                            activa = !verAjustes && pestana == 3
-                        )
-                    }
-                }
                 CapaPestana(verAjustes, progresoAtras) {
                     Ajustes(
                         Modifier.fillMaxSize(),
                         alVolver = { verAjustes = false },
                         favoritos = favoritos,
                         albumes = albumes,
-                        alRestaurar = aplicarRestaurado,
-                        musicaActiva = musicaActiva,
-                        alMusica = {
-                            musicaActiva = it
-                            AjusteMusica.fijar(ctx, it)
-                            if (!it && pestana == 3) pestana = 0
-                        }
+                        alRestaurar = aplicarRestaurado
                     )
                 }
-                CapaReproductor(Modifier.zIndex(5f))
-                if (musicaActiva && !verAjustes && pestana == 3) {
-                    MiniReproductor(Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp).zIndex(2f))
-                }
                 BarraInferior(
-                    seleccion = if (verAjustes) -1 else if (pestana == 3) 3 else 0,
+                    seleccion = if (verAjustes) -1 else pestana,
                     mostrarBusqueda = pestana == 0 && !verAjustes,
                     busquedaActiva = busqueda,
-                    mostrarMusica = musicaActiva,
                     alElegir = { busqueda = false; verAjustes = false; pestana = it },
                     alBuscar = { busqueda = !busqueda },
                     modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f)

@@ -19,8 +19,7 @@ fun PantallaFavoritos(
     favoritos: Set<Long>,
     alFavorito: (ItemGaleria) -> Unit,
     albumes: Map<String, Set<Long>>,
-    guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
-    burbuja: @Composable () -> Unit = {}
+    guardarAlbumes: (Map<String, Set<Long>>) -> Unit
 ) {
     val estado = rememberLazyGridState()
     var abierto by remember { mutableStateOf<ItemGaleria?>(null) }
@@ -43,7 +42,6 @@ fun PantallaFavoritos(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Box(Modifier.padding(top = 12.dp)) { burbuja() }
             }
         }
         Box(Modifier.fillMaxSize()) {

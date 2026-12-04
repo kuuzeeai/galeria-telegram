@@ -130,7 +130,8 @@ private suspend fun cargarAlEntrar(ctx: Context): List<ItemGaleria>? {
 @Composable
 private fun CabeceraGaleria(
     subtitulo: String,
-    burbuja: @Composable () -> Unit,
+    filtro: Int,
+    alFiltrar: (Int) -> Unit,
     alAjustes: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -154,8 +155,19 @@ private fun CabeceraGaleria(
                 )
             }
         }
-        Box(Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp)) {
-            burbuja()
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("Todo", "Fotos", "Videos").forEachIndexed { i, t ->
+                FilterChip(
+                    selected = filtro == i,
+                    onClick = { alFiltrar(i) },
+                    shape = CircleShape,
+                    label = { Text(t) }
+                )
+            }
         }
     }
 }
@@ -169,9 +181,6 @@ fun Galeria(
     busqueda: Boolean,
     alCerrarBusqueda: () -> Unit,
     alAjustes: () -> Unit,
-    filtro: Int,
-    alFiltrar: (Int) -> Unit,
-    burbuja: @Composable () -> Unit,
     favoritos: Set<Long>,
     alFavorito: (ItemGaleria) -> Unit,
     albumes: Map<String, Set<Long>>,
@@ -181,13 +190,12 @@ fun Galeria(
     var abierto by remember { mutableStateOf<ItemGaleria?>(null) }
     var navegables by remember { mutableStateOf<List<ItemGaleria>>(emptyList()) }
     var texto by remember { mutableStateOf("") }
+    var filtro by remember { mutableIntStateOf(0) }
     val foco = remember { FocusRequester() }
     val etiquetasVersion by Etiquetado.version.collectAsState()
     val analizando by Etiquetado.pendientes.collectAsState()
     var fallo by remember { mutableStateOf(false) }
     var intento by remember { mutableIntStateOf(0) }
-    val filtroActual by rememberUpdatedState(filtro)
-    val alFiltrarActual by rememberUpdatedState(alFiltrar)
 
     LaunchedEffect(elementos) {
         val cl = TelegramAuth.cliente
@@ -262,8 +270,8 @@ fun Galeria(
                     onDragStart = { total = 0f },
                     onDragCancel = { total = 0f },
                     onDragEnd = {
-                        if (total < -umbral) alFiltrarActual(minOf(2, filtroActual + 1))
-                        else if (total > umbral) alFiltrarActual(maxOf(0, filtroActual - 1))
+                        if (total < -umbral) filtro = minOf(2, filtro + 1)
+                        else if (total > umbral) filtro = maxOf(0, filtro - 1)
                         total = 0f
                     }
                 ) { _, dx -> total += dx }
@@ -272,7 +280,8 @@ fun Galeria(
             val cabecera: @Composable () -> Unit = {
                 CabeceraGaleria(
                     subtitulo = if (elementos == null) (if (fallo) "No se pudo cargar" else "Cargando…") else "${elementos.size} elementos",
-                    burbuja = burbuja,
+                    filtro = filtro,
+                    alFiltrar = { filtro = it },
                     alAjustes = alAjustes
                 )
             }

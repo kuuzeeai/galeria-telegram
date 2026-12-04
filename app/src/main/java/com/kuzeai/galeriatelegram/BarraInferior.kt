@@ -37,13 +37,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Barra flotante: pestañas Galería / Música y un círculo de búsqueda aparte (Álbumes y Favoritos van en la burbuja de la Galería). */
+/** Barra flotante: pestañas Galería / Álbumes / Favoritos y un círculo de búsqueda aparte. */
 @Composable
 fun BarraInferior(
     seleccion: Int,
     mostrarBusqueda: Boolean,
     busquedaActiva: Boolean,
-    mostrarMusica: Boolean = false,
     alElegir: (Int) -> Unit,
     alBuscar: () -> Unit,
     modifier: Modifier = Modifier
@@ -68,9 +67,8 @@ fun BarraInferior(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Pestana(R.drawable.ic_galeria, "Galería", seleccion == 0) { alElegir(0) }
-                if (mostrarMusica) {
-                    Pestana(R.drawable.ic_musica, "Música", seleccion == 3) { alElegir(3) }
-                }
+                Pestana(R.drawable.ic_album, "Álbumes", seleccion == 1) { alElegir(1) }
+                Pestana(R.drawable.ic_corazon_lleno, "Favoritos", seleccion == 2) { alElegir(2) }
             }
         }
         AnimatedVisibility(

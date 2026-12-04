@@ -30,8 +30,7 @@ fun Albumes(
     favoritos: Set<Long>,
     alFavorito: (ItemGaleria) -> Unit,
     albumes: Map<String, Set<Long>>,
-    guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
-    burbuja: @Composable () -> Unit = {}
+    guardarAlbumes: (Map<String, Set<Long>>) -> Unit
 ) {
     var albumAbierto by rememberSaveable { mutableStateOf<String?>(null) }
     val actual = albumAbierto?.takeIf { it in albumes }
@@ -43,7 +42,6 @@ fun Albumes(
             elementos = elementos,
             albumes = albumes,
             alAbrir = { albumAbierto = it },
-            burbuja = burbuja,
             alCrear = { n ->
                 if (n.isNotBlank() && n !in albumes) guardarAlbumes(albumes + (n to emptySet<Long>()))
             }
@@ -81,7 +79,6 @@ private fun ListaAlbumes(
     elementos: List<ItemGaleria>?,
     albumes: Map<String, Set<Long>>,
     alAbrir: (String) -> Unit,
-    burbuja: @Composable () -> Unit,
     alCrear: (String) -> Unit
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -95,7 +92,6 @@ private fun ListaAlbumes(
             subtitle = { Text(if (nombres.size == 1) "1 álbum" else "${nombres.size} álbumes") },
             scrollBehavior = scroll
         )
-        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { burbuja() }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
