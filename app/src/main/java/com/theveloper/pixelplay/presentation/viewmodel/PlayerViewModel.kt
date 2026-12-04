@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.theveloper.pixelplay.presentation.viewmodel.PlaybackAudioMetadata
 import com.theveloper.pixelplay.data.media.CoverArtUpdate
 import com.theveloper.pixelplay.data.model.Album
 import com.theveloper.pixelplay.data.model.Artist
@@ -414,4 +415,60 @@ class PlayerViewModel : ViewModel() {
     fun observeSong(songId: String?): Flow<Song?> =
         CancionesCanal.canciones.map { lista -> lista.firstOrNull { it.id == songId } }
     // ===== fin 6a =====
+
+    // ===== 6b: pantalla completa del reproductor (marcador: PASO-6B) =====
+    data class FullPlayerSlice(
+        val currentSongArtists: List<Artist> = emptyList(),
+        val lyricsSyncOffset: Int = 0,
+        val albumArtQuality: com.theveloper.pixelplay.data.preferences.AlbumArtQuality =
+            com.theveloper.pixelplay.data.preferences.AlbumArtQuality.MEDIUM,
+        val audioMetadata: PlaybackAudioMetadata = PlaybackAudioMetadata(),
+        val showPlayerFileInfo: Boolean = true,
+        val immersiveLyricsEnabled: Boolean = false,
+        val immersiveLyricsTimeout: Long = 4000L,
+        val isImmersiveTemporarilyDisabled: Boolean = false,
+        val isRemotePlaybackActive: Boolean = false,
+        val selectedRouteName: String? = null,
+        val isBluetoothEnabled: Boolean = false,
+        val bluetoothName: String? = null
+    )
+
+    val fullPlayerSlice: StateFlow<FullPlayerSlice> = stablePlayerState.map { st ->
+        val s = st.currentSong
+        FullPlayerSlice(
+            currentSongArtists = if (s == null) emptyList() else listOf(Artist(id = s.artistId, name = s.artist, songCount = 0)),
+            audioMetadata = PlaybackAudioMetadata(
+                mediaId = s?.id, mimeType = s?.mimeType, bitrate = s?.bitrate, sampleRate = s?.sampleRate
+            )
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, FullPlayerSlice())
+
+    // Navegación desde el reproductor (álbum / artista)
+    private val _albumNavigationRequests = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val albumNavigationRequests: kotlinx.coroutines.flow.SharedFlow<Long> = _albumNavigationRequests
+    private val _artistNavigationRequests = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val artistNavigationRequests: kotlinx.coroutines.flow.SharedFlow<Long> = _artistNavigationRequests
+    fun triggerAlbumNavigationFromPlayer(albumId: Long) { _albumNavigationRequests.tryEmit(albumId) }
+    fun triggerArtistNavigationFromPlayer(artistId: Long) { _artistNavigationRequests.tryEmit(artistId) }
+
+    // Letras: provisional hasta el 6d
+    private val _lyricsSearchUiState =
+        MutableStateFlow<com.theveloper.pixelplay.presentation.viewmodel.LyricsSearchUiState>(
+            com.theveloper.pixelplay.presentation.viewmodel.LyricsSearchUiState.Idle
+        )
+    val lyricsSearchUiState: StateFlow<com.theveloper.pixelplay.presentation.viewmodel.LyricsSearchUiState> =
+        _lyricsSearchUiState.asStateFlow()
+    fun fetchLyricsForCurrentSong(forcePickResults: Boolean = false) { }
+    fun acceptLyricsSearchResultForCurrentSong(result: com.theveloper.pixelplay.data.repository.LyricsSearchResult) { }
+    fun importLyricsFromFile(songId: Long, validatedImport: com.theveloper.pixelplay.utils.ValidatedLyricsImport) { }
+    fun resetLyricsForCurrentSong() { }
+    fun resetLyricsSearchState() {
+        _lyricsSearchUiState.value = com.theveloper.pixelplay.presentation.viewmodel.LyricsSearchUiState.Idle
+    }
+    fun saveLyricsToFile(song: Song, lyrics: com.theveloper.pixelplay.data.model.Lyrics, preferSynced: Boolean) { }
+    fun searchLyricsManually(title: String, artist: String? = null) { }
+    fun translateLyricsViaAi() { }
+    fun setImmersiveTemporarilyDisabled(disabled: Boolean) { }
+    fun setLyricsSyncOffset(songId: String, offsetMs: Int) { }
+    // ===== fin 6b =====
 }

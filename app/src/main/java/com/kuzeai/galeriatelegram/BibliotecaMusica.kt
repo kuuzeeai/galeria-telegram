@@ -55,6 +55,19 @@ fun BibliotecaMusica(activa: Boolean) {
         }
     }
 
+    LaunchedEffect(Unit) {
+        playerViewModel.albumNavigationRequests.collect { id ->
+            EstadoReproductor.abierto.value = false
+            navController.navigate(Screen.AlbumDetail.createRoute(id))
+        }
+    }
+    LaunchedEffect(Unit) {
+        playerViewModel.artistNavigationRequests.collect { id ->
+            EstadoReproductor.abierto.value = false
+            navController.navigate(Screen.ArtistDetail.createRoute(id))
+        }
+    }
+
     NavHost(navController = navController, startDestination = Screen.Library.route) {
         composable(Screen.Library.route) {
             LibraryScreen(

@@ -51,7 +51,10 @@ import coil.compose.AsyncImage
 
 /** Burbuja flotante de reproducción (mini-reproductor) con el estilo de PixelPlayer. PASO-5G: tamaño reducido. */
 @Composable
-fun MiniReproductor(modifier: Modifier = Modifier) {
+fun MiniReproductor(
+    modifier: Modifier = Modifier,
+    alAbrir: () -> Unit = { EstadoReproductor.abierto.value = true }
+) {
     val ctx = LocalContext.current
     val e by ControlMusica.estado.collectAsState()
     val canciones by CancionesCanal.canciones.collectAsState()
@@ -65,6 +68,7 @@ fun MiniReproductor(modifier: Modifier = Modifier) {
         modifier = modifier.navigationBarsPadding()
     ) {
         Surface(
+            onClick = alAbrir,
             shape = CircleShape,
             color = esquema.primaryContainer,
             contentColor = esquema.onPrimaryContainer,

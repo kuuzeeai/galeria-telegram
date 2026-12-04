@@ -330,6 +330,7 @@ fun Pantalla() {
                         }
                     )
                 }
+                CapaReproductor(Modifier.zIndex(5f))
                 if (musicaActiva && !verAjustes && pestana == 3) {
                     MiniReproductor(Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp).zIndex(2f))
                 }
