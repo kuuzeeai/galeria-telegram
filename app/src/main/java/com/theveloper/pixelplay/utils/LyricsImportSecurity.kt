@@ -128,7 +128,8 @@ object LyricsImportSecurity {
             return LyricsImportValidationResult.Invalid(LyricsImportFailureReason.FILE_TOO_LARGE)
         }
 
-        val parsed = LyricsUtils.parseLyrics(sanitized)
+        // STUB-6B: el análisis real de letras llega en el 6d
+        val parsed = com.theveloper.pixelplay.data.model.Lyrics(plain = sanitized.lines())
         if (parsed.synced.isNullOrEmpty()) {
             return LyricsImportValidationResult.Invalid(LyricsImportFailureReason.INVALID_LYRICS_CONTENT)
         }
@@ -189,10 +190,10 @@ object LyricsImportSecurity {
         val candidates = when (format) {
             LyricsDocumentFormat.LRC -> listOfNotNull(
                 sanitizeImportedLyrics(decoded),
-                TtmlLyricsParser.parseToEnhancedLrc(decoded)?.let(::sanitizeImportedLyrics)
+                null
             )
             LyricsDocumentFormat.TTML -> listOfNotNull(
-                TtmlLyricsParser.parseToEnhancedLrc(decoded)?.let(::sanitizeImportedLyrics),
+                null,
                 sanitizeImportedLyrics(decoded)
             )
         }
