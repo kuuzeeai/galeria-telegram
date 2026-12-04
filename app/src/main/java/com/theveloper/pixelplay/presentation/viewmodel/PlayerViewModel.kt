@@ -28,6 +28,7 @@ import com.theveloper.pixelplay.data.preferences.LibraryNavigationMode
 import com.theveloper.pixelplay.data.worker.SyncManager
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Versión propia con los mismos nombres y firmas que PixelPlayer. Lee las canciones de CancionesCanal.
@@ -372,7 +373,7 @@ class PlayerViewModel : ViewModel() {
     fun cycleRepeatMode() = com.kuzeai.galeriatelegram.ControlMusica.ciclarRepetir(PixelPlayApplication.instance)
 
     val queueFlow: StateFlow<ImmutableList<Song>> = kotlinx.coroutines.flow.combine(
-        com.kuzeai.galeriatelegram.ControlMusica.cola,
+        com.kuzeai.galeriatelegram.ControlMusica.estado.map { it.cola }.distinctUntilChanged(),
         CancionesCanal.canciones
     ) { ids, lista ->
         val porId = lista.associateBy { it.id }

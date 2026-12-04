@@ -32,7 +32,8 @@ object ControlMusica {
         val duracion: Long = 0L,
         val aleatorio: Boolean = false,
         val repetir: Int = Player.REPEAT_MODE_OFF,
-        val indice: Int = -1
+        val indice: Int = -1,
+        val cola: List<String> = emptyList()
     )
 
     private val _estado = MutableStateFlow(Estado())
@@ -166,6 +167,8 @@ object ControlMusica {
         val c = controlador ?: return
         val m = c.currentMediaItem
         val posicion = c.currentPosition.coerceAtLeast(0L)
+        val ids = List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }
+        _cola.value = ids
         _estado.value = Estado(
             id = m?.mediaId,
             titulo = m?.mediaMetadata?.title?.toString().orEmpty(),
@@ -175,9 +178,9 @@ object ControlMusica {
             duracion = c.duration.takeIf { it != C.TIME_UNSET } ?: 0L,
             aleatorio = c.shuffleModeEnabled,
             repetir = c.repeatMode,
-            indice = c.currentMediaItemIndex
+            indice = c.currentMediaItemIndex,
+            cola = ids
         )
         _posicion.value = posicion
-        _cola.value = List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }
     }
 }

@@ -11,6 +11,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.theveloper.pixelplay.data.preferences.CarouselStyle
@@ -35,7 +38,9 @@ fun ReproductorCompleto(
     val esquema = pareja?.let { if (oscuro) it.dark else it.light } ?: MaterialTheme.colorScheme
     val fondoReproductor by animateColorAsState(esquema.primaryContainer, tween(400), label = "fondoReproductor")
 
-    BackHandler(onBack = onCollapse)
+    var mostrarCola by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = !mostrarCola, onBack = onCollapse)
 
     MaterialTheme(colorScheme = esquema, shapes = MaterialTheme.shapes, typography = MaterialTheme.typography) {
         CompositionLocalProvider(LocalMaterialTheme provides esquema) {
@@ -65,7 +70,7 @@ fun ReproductorCompleto(
                     onNext = { playerViewModel.nextSong() },
                     onPrevious = { playerViewModel.previousSong() },
                     onCollapse = onCollapse,
-                    onShowQueueClicked = { playerViewModel.sendToast("La cola llega en el paso 6c") },
+                    onShowQueueClicked = { mostrarCola = true },
                     onQueueDragStart = {},
                     onQueueDrag = {},
                     onQueueRelease = { _, _ -> },
@@ -73,6 +78,11 @@ fun ReproductorCompleto(
                     onShuffleToggle = { playerViewModel.toggleShuffle() },
                     onRepeatToggle = { playerViewModel.cycleRepeatMode() },
                     onFavoriteToggle = { playerViewModel.toggleFavorite() }
+                )
+                ColaReproductor(
+                    playerViewModel = playerViewModel,
+                    visible = mostrarCola,
+                    onDismiss = { mostrarCola = false }
                 )
             }
         }
