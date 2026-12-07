@@ -151,41 +151,14 @@ private fun BarraSeleccion(
     }
 
     fun eliminar() {
-        val items = elegidos
-        trabajo = alcance.launch {
-            tarea = "Eliminando"
-            avance = -1f
-            val borrados = HashSet<Long>()
-            try {
-                val c = TelegramAuth.cliente
-                val canal = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE).getLong("canal_id", 0L)
-                if (c != null && canal != 0L) {
-                    for (grupo in items.chunked(100)) {
-                        detalle = "${borrados.size} de ${items.size}"
-                        val r = c.deleteMessages(
-                            chatId = canal,
-                            messageIds = grupo.map { it.id }.toLongArray(),
-                            revoke = true
-                        )
-                        if (r !is TdlResult.Success) break
-                        grupo.forEach { borrados.add(it.id) }
-                    }
-                }
-            } finally {
-                tarea = null
-                val mensaje = when {
-                    borrados.isEmpty() -> "No se pudo eliminar"
-                    borrados.size == items.size && borrados.size == 1 -> "Eliminado"
-                    borrados.size == items.size -> "${borrados.size} eliminados"
-                    else -> "Se eliminaron ${borrados.size} de ${items.size}"
-                }
-                Toast.makeText(ctx, mensaje, Toast.LENGTH_SHORT).show()
-                if (borrados.isNotEmpty()) {
-                    alSalir()
-                    alCargar((elementos ?: emptyList()).filter { it.id !in borrados })
-                }
-            }
-        }
+        val ids = elegidos.map { it.id }
+        Papelera.enviar(ctx, ids)
+        Toast.makeText(
+            ctx,
+            if (ids.size == 1) "Movido a la papelera" else "${ids.size} movidos a la papelera",
+            Toast.LENGTH_SHORT
+        ).show()
+        alSalir()
     }
 
     fun agregar(nombre: String) {
@@ -302,18 +275,18 @@ private fun BarraSeleccion(
             onDismissRequest = { dialogo = 0 },
             title = {
                 Text(
-                    if (elegidos.size == 1) "¿Eliminar 1 elemento de Telegram?"
-                    else "¿Eliminar ${elegidos.size} elementos de Telegram?"
+                    if (elegidos.size == 1) "¿Mover 1 elemento a la papelera?"
+                    else "¿Mover ${elegidos.size} elementos a la papelera?"
                 )
             },
             text = {
                 Text(
-                    "Se borrarán de tu canal de Telegram. No se puede deshacer. " +
-                        "Las copias que tengas en el celular no se tocan."
+                    "Dejarán de verse en la galería. Puedes restaurarlos desde Ajustes > Papelera; " +
+                        "a los 30 días se borran solos de tu canal de Telegram."
                 )
             },
             confirmButton = {
-                TextButton(onClick = { dialogo = 0; eliminar() }) { Text("Eliminar") }
+                TextButton(onClick = { dialogo = 0; eliminar() }) { Text("Mover") }
             },
             dismissButton = { TextButton(onClick = { dialogo = 0 }) { Text("Cancelar") } }
         )

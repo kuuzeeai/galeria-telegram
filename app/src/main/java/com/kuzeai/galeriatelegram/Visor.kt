@@ -925,30 +925,20 @@ private fun VisorInterno(
     porBorrar?.let { objetivo ->
         AlertDialog(
             onDismissRequest = { porBorrar = null },
-            title = { Text("¿Eliminar de Telegram?") },
+            title = { Text("¿Mover a la papelera?") },
             text = {
                 Text(
-                    "Se borrará de tu canal de Telegram. No se puede deshacer. " +
-                        "La copia que tengas en el celular no se toca."
+                    "Dejará de verse en la galería. Puedes restaurarlo desde Ajustes > Papelera; " +
+                        "a los 30 días se borra solo de tu canal de Telegram."
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     porBorrar = null
-                    alcance.launch {
-                        tarea = "Eliminando"
-                        avance = -1f
-                        val c = TelegramAuth.cliente
-                        val canal = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
-                            .getLong("canal_id", 0L)
-                        val r = if (c != null && canal != 0L) {
-                            c.deleteMessages(chatId = canal, messageIds = longArrayOf(objetivo.id), revoke = true)
-                        } else null
-                        tarea = null
-                        if (r is TdlResult.Success) alBorrado(objetivo)
-                        else Toast.makeText(ctx, "No se pudo eliminar", Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text("Eliminar") }
+                    Papelera.enviar(ctx, listOf(objetivo.id))
+                    alBorrado(objetivo)
+                    Toast.makeText(ctx, "Movido a la papelera", Toast.LENGTH_SHORT).show()
+                }) { Text("Mover") }
             },
             dismissButton = { TextButton(onClick = { porBorrar = null }) { Text("Cancelar") } }
         )

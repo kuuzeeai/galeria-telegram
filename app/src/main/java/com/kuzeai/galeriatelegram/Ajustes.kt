@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -49,7 +50,9 @@ fun Ajustes(
     alVolver: () -> Unit = {},
     favoritos: Set<Long> = emptySet(),
     albumes: Map<String, Set<Long>> = emptyMap(),
-    alRestaurar: (DatosGuardados) -> Unit = {}
+    alRestaurar: (DatosGuardados) -> Unit = {},
+    alPapelera: () -> Unit = {},
+    enPapelera: Int = 0
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
@@ -106,6 +109,19 @@ fun Ajustes(
                 BotonLimpiar()
                 PanelLiberar()
                 SubSeccion("Carpetas del dispositivo") { PanelCarpetas() }
+            }
+            TarjetaAjuste(
+                titulo = "Papelera",
+                icono = R.drawable.ic_borrar,
+                forma = MaterialShapes.Cookie7Sided.toShape(),
+                desplegable = true
+            ) {
+                Text(
+                    if (enPapelera == 0) "Lo que elimines desde la galería se guarda aquí 30 días antes de borrarse de Telegram."
+                    else "Hay $enPapelera en la papelera. Se borran solos de Telegram a los 30 días.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                FilledTonalButton(onClick = alPapelera) { Text("Abrir papelera") }
             }
         }
     }

@@ -192,14 +192,29 @@ fun Pantalla() {
         privados = nuevo
         Privada.guardar(ctx, nuevo)
     }
-    val visibles = remember(elementos, privados) {
-        if (privados.isEmpty()) elementos else elementos?.filter { it.id !in privados }
+    // Papelera: lo que está dentro se esconde de todas las pantallas hasta restaurarlo o hasta los 30 días
+    remember(ctx) { Papelera.iniciar(ctx) }
+    val papelera by Papelera.estado.collectAsState()
+    var verPapelera by remember { mutableStateOf(false) }
+    val visibles = remember(elementos, privados, papelera) {
+        if (privados.isEmpty() && papelera.isEmpty()) elementos
+        else elementos?.filter { it.id !in privados && it.id !in papelera }
+    }
+    val sinPapelera = remember(elementos, papelera) {
+        if (papelera.isEmpty()) elementos else elementos?.filter { it.id !in papelera }
     }
     // Las pantallas normales solo ven la lista sin privados; al devolver una lista cambiada
     // (por ejemplo tras borrar) se vuelven a unir los privados para no perderlos
     val alCargarVisibles = { nuevos: List<ItemGaleria> ->
-        elementos = if (privados.isEmpty() || nuevos.any { it.id in privados }) nuevos
-        else (nuevos + (elementos ?: emptyList()).filter { it.id in privados }).sortedByDescending { it.id }
+        val ocultos = privados + Papelera.estado.value.keys
+        elementos = if (ocultos.isEmpty() || nuevos.any { it.id in ocultos }) nuevos
+        else (nuevos + (elementos ?: emptyList()).filter { it.id in ocultos }).sortedByDescending { it.id }
+    }
+    // Lo mismo para la privada, que sí ve lo privado pero no lo que está en la papelera
+    val alCargarPrivada = { nuevos: List<ItemGaleria> ->
+        val enPapelera = Papelera.estado.value.keys
+        elementos = if (enPapelera.isEmpty() || nuevos.any { it.id in enPapelera }) nuevos
+        else (nuevos + (elementos ?: emptyList()).filter { it.id in enPapelera }).sortedByDescending { it.id }
     }
     // Al salir de la app (o bloquear el teléfono) la carpeta privada se cierra sola
     val actividad = remember(ctx) {
@@ -260,6 +275,18 @@ fun Pantalla() {
         RespaldoDatos.subir(ctx, favoritos, albumes)
     }
 
+    // Papelera: lo que lleva 30 días se borra solo de Telegram (se revisa al abrir la app)
+    LaunchedEffect(estado) {
+        if (estado !is TelegramAuth.Estado.Listo) return@LaunchedEffect
+        val vencidos = Papelera.vencidos()
+        if (vencidos.isEmpty()) return@LaunchedEffect
+        val borrados = Papelera.borrarDeTelegram(ctx, vencidos)
+        if (borrados.isNotEmpty()) {
+            elementos = elementos?.filter { it.id !in borrados }
+            Papelera.quitar(ctx, borrados)
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -311,7 +338,9 @@ fun Pantalla() {
                         alVolver = { verAjustes = false },
                         favoritos = favoritos,
                         albumes = albumes,
-                        alRestaurar = aplicarRestaurado
+                        alRestaurar = aplicarRestaurado,
+                        alPapelera = { verPapelera = true },
+                        enPapelera = papelera.size
                     )
                 }
                 BarraInferior(
@@ -325,8 +354,8 @@ fun Pantalla() {
                 if (verPrivada) {
                     PantallaPrivada(
                         modifier = Modifier.zIndex(3f),
-                        elementos = elementos,
-                        alCargar = { elementos = it },
+                        elementos = sinPapelera,
+                        alCargar = alCargarPrivada,
                         privados = privados,
                         alCambiarPrivados = guardarPrivados,
                         favoritos = favoritos,
@@ -334,6 +363,20 @@ fun Pantalla() {
                         albumes = albumes,
                         guardarAlbumes = guardarAlbumes,
                         alCerrar = { verPrivada = false }
+                    )
+                }
+                if (verPapelera) {
+                    // Al abrirla también se revisa si algo ya cumplió los 30 días
+                    PantallaPapelera(
+                        modifier = Modifier.zIndex(4f),
+                        elementos = elementos,
+                        papelera = papelera,
+                        favoritos = favoritos,
+                        alBorrarDefinitivo = { borrados ->
+                            elementos = elementos?.filter { it.id !in borrados }
+                            Papelera.quitar(ctx, borrados)
+                        },
+                        alCerrar = { verPapelera = false }
                     )
                 }
             } else {
