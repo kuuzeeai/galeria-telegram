@@ -30,7 +30,10 @@ fun Albumes(
     favoritos: Set<Long>,
     alFavorito: (ItemGaleria) -> Unit,
     albumes: Map<String, Set<Long>>,
-    guardarAlbumes: (Map<String, Set<Long>>) -> Unit
+    guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
+    papelera: List<ItemGaleria> = emptyList(),
+    alPapelera: () -> Unit = {},
+    alAjustes: () -> Unit = {}
 ) {
     var albumAbierto by rememberSaveable { mutableStateOf<String?>(null) }
     val actual = albumAbierto?.takeIf { it in albumes }
@@ -41,6 +44,9 @@ fun Albumes(
             modifier = modifier,
             elementos = elementos,
             albumes = albumes,
+            papelera = papelera,
+            alPapelera = alPapelera,
+            alAjustes = alAjustes,
             alAbrir = { albumAbierto = it },
             alCrear = { n ->
                 if (n.isNotBlank() && n !in albumes) guardarAlbumes(albumes + (n to emptySet<Long>()))
@@ -79,7 +85,10 @@ private fun ListaAlbumes(
     elementos: List<ItemGaleria>?,
     albumes: Map<String, Set<Long>>,
     alAbrir: (String) -> Unit,
-    alCrear: (String) -> Unit
+    alCrear: (String) -> Unit,
+    papelera: List<ItemGaleria> = emptyList(),
+    alPapelera: () -> Unit = {},
+    alAjustes: () -> Unit = {}
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var creando by remember { mutableStateOf(false) }
@@ -109,6 +118,9 @@ private fun ListaAlbumes(
             item(key = "crear-album") {
                 TarjetaCrear { nombre = ""; creando = true }
             }
+            item(key = "separador", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(4.dp)) }
+            item(key = "papelera") { TarjetaPapelera(papelera, alPapelera) }
+            item(key = "ajustes") { TarjetaAjustes(alAjustes) }
         }
     }
     if (creando) {
@@ -171,6 +183,78 @@ private fun TarjetaAlbum(nombre: String, fotos: List<ItemGaleria>, alTocar: () -
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp)
+        )
+    }
+}
+
+/** Carpeta de la papelera: con lo que hay dentro como portada, o un bote de basura si está vacía. */
+@Composable
+private fun TarjetaPapelera(fotos: List<ItemGaleria>, alTocar: () -> Unit) {
+    if (fotos.isNotEmpty()) {
+        TarjetaAlbum("Papelera", fotos, alTocar)
+    } else {
+        Column(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(1f)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = alTocar),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.size(64.dp)
+                        .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_borrar), null,
+                        Modifier.size(28.dp),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+            Text(
+                "Papelera",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+            )
+            Text(
+                "Vacía",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+    }
+}
+
+/** Burbuja que abre Ajustes (antes estaba la tuerca en la pantalla de inicio). */
+@Composable
+private fun TarjetaAjustes(alTocar: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f)
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(onClick = alTocar),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier.size(64.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_ajustes), null,
+                    Modifier.size(28.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+        Text(
+            "Ajustes",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp)
         )
     }
 }

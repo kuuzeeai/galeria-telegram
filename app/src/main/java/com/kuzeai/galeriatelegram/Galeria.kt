@@ -129,45 +129,21 @@ private suspend fun cargarAlEntrar(ctx: Context): List<ItemGaleria>? {
 
 @Composable
 private fun CabeceraGaleria(
-    subtitulo: String,
     filtro: Int,
-    alFiltrar: (Int) -> Unit,
-    alAjustes: () -> Unit
+    alFiltrar: (Int) -> Unit
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, top = 40.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Galería", style = MaterialTheme.typography.headlineLargeEmphasized)
-                Text(
-                    subtitulo,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            FilledTonalIconButton(onClick = alAjustes, modifier = Modifier.size(44.46.dp)) {
-                Icon(
-                    painterResource(R.drawable.ic_ajustes),
-                    contentDescription = "Ajustes",
-                    modifier = Modifier.size(20.52.dp)
-                )
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("Todo", "Fotos", "Videos").forEachIndexed { i, t ->
-                FilterChip(
-                    selected = filtro == i,
-                    onClick = { alFiltrar(i) },
-                    shape = CircleShape,
-                    label = { Text(t) }
-                )
-            }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        listOf("Todo", "Fotos", "Videos").forEachIndexed { i, t ->
+            FilterChip(
+                selected = filtro == i,
+                onClick = { alFiltrar(i) },
+                shape = CircleShape,
+                label = { Text(t) }
+            )
         }
     }
 }
@@ -280,10 +256,8 @@ fun Galeria(
         ) {
             val cabecera: @Composable () -> Unit = {
                 CabeceraGaleria(
-                    subtitulo = if (elementos == null) (if (fallo) "No se pudo cargar" else "Cargando…") else "${elementos.size} elementos",
                     filtro = filtro,
-                    alFiltrar = { filtro = it },
-                    alAjustes = alAjustes
+                    alFiltrar = { filtro = it }
                 )
             }
             if (elementos == null) {

@@ -203,6 +203,9 @@ fun Pantalla() {
     val sinPapelera = remember(elementos, papelera) {
         if (papelera.isEmpty()) elementos else elementos?.filter { it.id !in papelera }
     }
+    val enPapeleraLista = remember(elementos, papelera) {
+        if (papelera.isEmpty()) emptyList() else elementos?.filter { it.id in papelera } ?: emptyList()
+    }
     // Las pantallas normales solo ven la lista sin privados; al devolver una lista cambiada
     // (por ejemplo tras borrar) se vuelven a unir los privados para no perderlos
     val alCargarVisibles = { nuevos: List<ItemGaleria> ->
@@ -318,7 +321,10 @@ fun Pantalla() {
                         favoritos = favoritos,
                         alFavorito = alFavorito,
                         albumes = albumes,
-                        guardarAlbumes = guardarAlbumes
+                        guardarAlbumes = guardarAlbumes,
+                        papelera = enPapeleraLista,
+                        alPapelera = { verPapelera = true },
+                        alAjustes = { busqueda = false; verAjustes = true }
                     )
                 }
                 CapaPestana(!verAjustes && pestana == 2, progresoAtras) {
