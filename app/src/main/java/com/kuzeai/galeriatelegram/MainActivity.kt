@@ -173,7 +173,7 @@ fun Pantalla() {
     PredictiveBackHandler(enabled = verAjustes || pestana != 0) { eventos ->
         try {
             eventos.collect { progresoAtras = it.progress }
-            if (verAjustes) { verAjustes = false } else { pestana = 0 }
+            if (verAjustes) { verAjustes = false } else { pestana = if (pestana == 2) 1 else 0 }
         } catch (e: CancellationException) {
             // El gesto se canceló: la pantalla vuelve a su tamaño
         } finally {
@@ -202,9 +202,6 @@ fun Pantalla() {
     }
     val sinPapelera = remember(elementos, papelera) {
         if (papelera.isEmpty()) elementos else elementos?.filter { it.id !in papelera }
-    }
-    val enPapeleraLista = remember(elementos, papelera) {
-        if (papelera.isEmpty()) emptyList() else elementos?.filter { it.id in papelera } ?: emptyList()
     }
     // Las pantallas normales solo ven la lista sin privados; al devolver una lista cambiada
     // (por ejemplo tras borrar) se vuelven a unir los privados para no perderlos
@@ -322,7 +319,8 @@ fun Pantalla() {
                         alFavorito = alFavorito,
                         albumes = albumes,
                         guardarAlbumes = guardarAlbumes,
-                        papelera = enPapeleraLista,
+                        alFavoritos = { busqueda = false; pestana = 2 },
+                        alPrivada = { verPrivada = true },
                         alPapelera = { verPapelera = true },
                         alAjustes = { busqueda = false; verAjustes = true }
                     )
@@ -350,7 +348,7 @@ fun Pantalla() {
                     )
                 }
                 BarraInferior(
-                    seleccion = if (verAjustes) -1 else pestana,
+                    seleccion = if (verAjustes) -1 else if (pestana == 2) 1 else pestana,
                     mostrarBusqueda = pestana == 0 && !verAjustes,
                     busquedaActiva = busqueda,
                     alElegir = { busqueda = false; verAjustes = false; pestana = it },

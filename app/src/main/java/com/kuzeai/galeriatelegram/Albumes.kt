@@ -31,7 +31,8 @@ fun Albumes(
     alFavorito: (ItemGaleria) -> Unit,
     albumes: Map<String, Set<Long>>,
     guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
-    papelera: List<ItemGaleria> = emptyList(),
+    alFavoritos: () -> Unit = {},
+    alPrivada: () -> Unit = {},
     alPapelera: () -> Unit = {},
     alAjustes: () -> Unit = {}
 ) {
@@ -44,7 +45,8 @@ fun Albumes(
             modifier = modifier,
             elementos = elementos,
             albumes = albumes,
-            papelera = papelera,
+            alFavoritos = alFavoritos,
+            alPrivada = alPrivada,
             alPapelera = alPapelera,
             alAjustes = alAjustes,
             alAbrir = { albumAbierto = it },
@@ -86,7 +88,8 @@ private fun ListaAlbumes(
     albumes: Map<String, Set<Long>>,
     alAbrir: (String) -> Unit,
     alCrear: (String) -> Unit,
-    papelera: List<ItemGaleria> = emptyList(),
+    alFavoritos: () -> Unit = {},
+    alPrivada: () -> Unit = {},
     alPapelera: () -> Unit = {},
     alAjustes: () -> Unit = {}
 ) {
@@ -118,9 +121,21 @@ private fun ListaAlbumes(
             item(key = "crear-album") {
                 TarjetaCrear { nombre = ""; creando = true }
             }
-            item(key = "separador", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(4.dp)) }
-            item(key = "papelera") { TarjetaPapelera(papelera, alPapelera) }
-            item(key = "ajustes") { TarjetaAjustes(alAjustes) }
+            item(key = "colecciones", span = { GridItemSpan(maxLineSpan) }) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BurbujaColeccion(R.drawable.ic_corazon_lleno, "Favoritos", Modifier.weight(1f), alFavoritos)
+                        BurbujaColeccion(R.drawable.ic_candado, "Carpeta privada", Modifier.weight(1f), alPrivada)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BurbujaColeccion(R.drawable.ic_borrar, "Papelera", Modifier.weight(1f), alPapelera)
+                        BurbujaColeccion(R.drawable.ic_ajustes, "Ajustes", Modifier.weight(1f), alAjustes)
+                    }
+                }
+            }
         }
     }
     if (creando) {
@@ -187,75 +202,32 @@ private fun TarjetaAlbum(nombre: String, fotos: List<ItemGaleria>, alTocar: () -
     }
 }
 
-/** Carpeta de la papelera: con lo que hay dentro como portada, o un bote de basura si está vacía. */
+/** Burbuja alargada de acceso rápido, como "Otras colecciones" de Google Fotos pero con el estilo de la app. */
 @Composable
-private fun TarjetaPapelera(fotos: List<ItemGaleria>, alTocar: () -> Unit) {
-    if (fotos.isNotEmpty()) {
-        TarjetaAlbum("Papelera", fotos, alTocar)
-    } else {
-        Column(Modifier.fillMaxWidth()) {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(1f)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(onClick = alTocar),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    Modifier.size(64.dp)
-                        .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_borrar), null,
-                        Modifier.size(28.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-            }
-            Text(
-                "Papelera",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-            )
-            Text(
-                "Vacía",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
-    }
-}
-
-/** Burbuja que abre Ajustes (antes estaba la tuerca en la pantalla de inicio). */
-@Composable
-private fun TarjetaAjustes(alTocar: () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(1f)
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(onClick = alTocar),
-            contentAlignment = Alignment.Center
+private fun BurbujaColeccion(icono: Int, texto: String, modifier: Modifier, alTocar: () -> Unit) {
+    Surface(
+        onClick = alTocar,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.height(64.dp)
+    ) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier.size(64.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_ajustes), null,
-                    Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
+            Icon(
+                painterResource(icono), null,
+                Modifier.size(22.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                texto,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 12.dp)
+            )
         }
-        Text(
-            "Ajustes",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-        )
     }
 }
 

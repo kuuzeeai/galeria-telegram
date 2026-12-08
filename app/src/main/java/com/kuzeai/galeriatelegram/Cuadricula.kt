@@ -138,14 +138,15 @@ internal fun Cuadricula(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            if (cabecera != null) {
-                item(key = "cabecera", span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.padding(horizontal = 12.dp)) { cabecera() }
-                }
-            }
+            // El carrusel va arriba del todo y, debajo, la cabecera (en la galería: Todo / Fotos / Videos)
             if (conCarrusel) {
                 item(key = "carrusel", span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.padding(horizontal = 12.dp)) { Carrusel(lista, alTocar) }
+                }
+            }
+            if (cabecera != null) {
+                item(key = "cabecera", span = { GridItemSpan(maxLineSpan) }) {
+                    Box(Modifier.padding(horizontal = 12.dp)) { cabecera() }
                 }
             }
             grupos.forEach { g ->

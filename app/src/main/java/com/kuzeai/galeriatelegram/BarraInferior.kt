@@ -68,7 +68,7 @@ fun BarraInferior(
             ) {
                 Pestana(R.drawable.ic_galeria, "Galería", seleccion == 0) { alElegir(0) }
                 Pestana(R.drawable.ic_album, "Álbumes", seleccion == 1) { alElegir(1) }
-                Pestana(R.drawable.ic_corazon_lleno, "Favoritos", seleccion == 2) { alElegir(2) }
+                // Favoritos ya no está en la barra: se entra desde Álbumes
             }
         }
         AnimatedVisibility(
