@@ -312,7 +312,6 @@ private fun ContenidoPrivada(
         Spacer(
             Modifier.fillMaxWidth()
                 .windowInsetsTopHeight(WindowInsets.statusBars)
-                .fondoVivo()
         )
         val cabecera: @Composable () -> Unit = {
             Row(
@@ -501,7 +500,6 @@ internal fun SelectorPrivada(
             Spacer(
                 Modifier.fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .fondoVivo()
             )
             Box(Modifier.fillMaxSize()) {
                 Cuadricula(

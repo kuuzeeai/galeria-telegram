@@ -158,7 +158,6 @@ fun PantallaPapelera(
             Spacer(
                 Modifier.fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .fondoVivo()
             )
             Box(Modifier.fillMaxSize()) {
                 if (lista.isEmpty()) {

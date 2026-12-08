@@ -138,7 +138,6 @@ private fun subtitulo(e: TelegramAuth.Estado): String = when (e) {
 @Composable
 private fun CapaPestana(activa: Boolean, atras: Float = 0f, contenido: @Composable () -> Unit) {
     val t = animateFloatAsState(if (activa) 1f else 0f, tween(220), label = "capa")
-    val fondo = MaterialTheme.colorScheme.surface
     Box(
         Modifier.fillMaxSize()
             .zIndex(if (activa) 1f else 0f)
@@ -151,7 +150,7 @@ private fun CapaPestana(activa: Boolean, atras: Float = 0f, contenido: @Composab
                     scaleY = e
                 }
             }
-            .background(fondo)
+            .fondoVivo()
             .pointerInput(Unit) {}
     ) {
         contenido()
