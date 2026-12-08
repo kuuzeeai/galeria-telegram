@@ -2,6 +2,7 @@
 
 package com.kuzeai.galeriatelegram
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import android.content.Context
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -197,13 +198,20 @@ internal fun BurbujasColeccion(
 
 @Composable
 private fun Burbuja(datos: DatosBurbuja, activo: Boolean, ancha: Boolean, alTocar: () -> Unit) {
+    val fuente = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val presionada by fuente.collectIsPressedAsState()
+    val hundida by animateFloatAsState(
+        if (presionada) 0.9f else 1f,
+        spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "hundida"
+    )
     Surface(
         onClick = alTocar,
+        interactionSource = fuente,
         shape = CircleShape,
         color = if (activo) MaterialTheme.colorScheme.surfaceContainerHighest
         else MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = if (activo) 8.dp else 0.dp,
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.graphicsLayer { scaleX = hundida; scaleY = hundida }.fillMaxSize()
     ) {
         Box(Modifier.fillMaxSize()) {
             if (ancha) {

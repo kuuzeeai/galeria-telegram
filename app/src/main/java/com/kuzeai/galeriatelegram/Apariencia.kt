@@ -39,48 +39,6 @@ internal fun ColorScheme.negroPuro() = copy(
     surfaceContainerHighest = Color(0xFF222222)
 )
 
-/** Duración de cada video; se aprende la primera vez que se abre. */
-internal object Duraciones {
-    private var mapa: SnapshotStateMap<Long, Int>? = null
-
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("duraciones", Context.MODE_PRIVATE)
-    private fun mapa(ctx: Context) = mapa ?: mutableStateMapOf<Long, Int>().also { m ->
-        prefs(ctx).all.forEach { (k, v) ->
-            val id = k.toLongOrNull()
-            if (id != null && v is Int) m[id] = v
-        }
-        mapa = m
-    }
-
-    fun leer(ctx: Context, id: Long): Int? = mapa(ctx)[id]
-    fun guardar(ctx: Context, id: Long, ms: Int) {
-        if (ms <= 0) return
-        mapa(ctx)[id] = ms
-        prefs(ctx).edit().putInt(id.toString(), ms).apply()
-    }
-}
-
-private fun formato(ms: Int): String {
-    val s = (ms + 500) / 1000
-    val dos = { n: Int -> n.toString().padStart(2, '0') }
-    return if (s >= 3600) "${s / 3600}:${dos(s % 3600 / 60)}:${dos(s % 60)}"
-    else "${s / 60}:${dos(s % 60)}"
-}
-
-@Composable
-internal fun DuracionVideo(id: Long, modifier: Modifier = Modifier) {
-    val ms = Duraciones.leer(LocalContext.current, id)
-    Row(
-        modifier.background(Color.Black.copy(alpha = 0.55f), CircleShape)
-            .padding(horizontal = 5.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Icon(painterResource(R.drawable.ic_play), "Video", Modifier.size(10.dp), tint = Color.White)
-        if (ms != null) Text(formato(ms), style = MaterialTheme.typography.labelSmall, color = Color.White)
-    }
-}
-
 @Composable
 internal fun PanelApariencia() {
     val ctx = LocalContext.current

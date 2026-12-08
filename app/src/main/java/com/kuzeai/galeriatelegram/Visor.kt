@@ -60,6 +60,9 @@ import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.*
@@ -137,8 +140,10 @@ private fun PaginaVisor(
     tactiles: Boolean,
     gestos: GestosVideo,
     bucle: Boolean,
-    alAcelerar: (Boolean) -> Unit
+    alAcelerar: (Boolean) -> Unit,
+    alFavoritoDoble: () -> Unit
 ) {
+    val favoritoActual by rememberUpdatedState(alFavoritoDoble)
     val ctxPagina = LocalContext.current
     val automatica = remember { Reproduccion.automatica(ctxPagina) }
     val reanudar = remember { Reproduccion.reanudar(ctxPagina) }
@@ -242,7 +247,6 @@ private fun PaginaVisor(
                                 setOnPreparedListener { mp ->
                                     fijarMotor(mp)
                                     val dur = mp.duration
-                                    Duraciones.guardar(ctxPagina, item.id, dur)
                                     // Videos muy cortos (como un GIF) se repiten solos
                                     mp.isLooping = bucle || dur in 1..8000
                                     val guardado = if (reanudar && dur >= Reproduccion.MIN_LARGO)
@@ -293,7 +297,7 @@ private fun PaginaVisor(
                                 else if (tactiles && frac > 0.67f) saltoActual(10_000)
                                 else dobleToqueActual()
                             }
-                            else if (escala > 1f) { escala = 1f; desp = Offset.Zero } else escala = 2.5f
+                            else if (escala > 1f) { escala = 1f; desp = Offset.Zero } else favoritoActual()
                         }
                     )
                 }
@@ -620,25 +624,62 @@ private fun VisorInterno(
     }
     val entrada = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        entrada.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
+        entrada.animateTo(1f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+    }
+    var arrastreY by remember { mutableFloatStateOf(0f) }
+    var corazon by remember { mutableIntStateOf(0) }
+    var saliendo by remember { mutableStateOf(false) }
+    val salir: () -> Unit = {
+        if (!saliendo) {
+            saliendo = true
+            video?.pause()
+            alcance.launch { entrada.animateTo(0f, tween(220)); cerrar() }
+        }
     }
 
     Dialog(
-        onDismissRequest = cerrar,
+        onDismissRequest = salir,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         ventanaRef[0] = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            ventanaRef[0]?.setDimAmount(0f)
+            ventanaRef[0]?.setWindowAnimations(0)
+        }
         Box(
             Modifier.fillMaxSize()
-                .graphicsLayer {
-                    val e = 0.9f + 0.1f * entrada.value
-                    scaleX = e
-                    scaleY = e
-                    alpha = entrada.value.coerceIn(0f, 1f)
+                .drawBehind {
+                    val caida = (arrastreY / size.height * 2f).coerceIn(0f, 1f)
+                    drawRect(Color.Black, alpha = entrada.value.coerceIn(0f, 1f) * (1f - caida))
                 }
-                .background(Color.Black),
+                .pointerInput(actual.id, zoomActivo) {
+                    if (!actual.esVideo && !zoomActivo) detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (arrastreY > size.height * 0.15f) salir() else arrastreY = 0f
+                        },
+                        onDragCancel = { arrastreY = 0f }
+                    ) { cambio, d ->
+                        cambio.consume()
+                        arrastreY = (arrastreY + d).coerceAtLeast(0f)
+                    }
+                }
+                .graphicsLayer {
+                    val t = entrada.value.coerceIn(0f, 1f)
+                    val celda = Origen.celdas[actual.id]
+                    val chica = if (celda != null) celda.width / size.width else 0.85f
+                    val achique = 1f - (arrastreY / size.height).coerceIn(0f, 0.3f)
+                    scaleX = (chica + (1f - chica) * t) * achique
+                    scaleY = scaleX
+                    if (celda != null) {
+                        translationX = (celda.center.x - size.width / 2f) * (1f - t)
+                        translationY = (celda.center.y - size.height / 2f) * (1f - t)
+                    }
+                    translationY += arrastreY * t
+                    alpha = (t * 2f).coerceAtMost(1f)
+                },
             contentAlignment = Alignment.Center
         ) {
+            CorazonGrande(corazon, Modifier.align(Alignment.Center).zIndex(5f))
             val pagina: @Composable (Int) -> Unit = { p ->
                 val x = lista.getOrNull(p)
                 if (x != null) {
@@ -680,7 +721,11 @@ private fun VisorInterno(
                             alTerminar = { gestoTerminar() }
                         ),
                         bucle = reels,
-                        alAcelerar = { acelerar(it) }
+                        alAcelerar = { acelerar(it) },
+                        alFavoritoDoble = {
+                            if (x.id !in favoritos) alFavorito(x)
+                            corazon++
+                        }
                     )
                 }
             
@@ -744,7 +789,7 @@ private fun VisorInterno(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilledTonalIconButton(onClick = cerrar, modifier = Modifier.size(56.dp)) {
+                    FilledTonalIconButton(onClick = salir, modifier = Modifier.size(56.dp)) {
                         Icon(painterResource(R.drawable.ic_atras), contentDescription = "Atrás")
                     }
                     Surface(

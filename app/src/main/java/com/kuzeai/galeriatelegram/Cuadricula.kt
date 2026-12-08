@@ -61,6 +61,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -271,15 +273,15 @@ private fun Carrusel(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
 }
 
 @Composable
-private fun InsigniaVideo(modifier: Modifier = Modifier) {
+private fun InsigniaVideo(modifier: Modifier = Modifier, lado: androidx.compose.ui.unit.Dp = 32.4.dp) {
     Box(
-        modifier.size(32.4.dp)
+        modifier.size(lado)
             .background(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             painterResource(R.drawable.ic_play), null,
-            Modifier.size(16.2.dp),
+            Modifier.size(lado / 2),
             tint = MaterialTheme.colorScheme.onPrimaryContainer
         )
     }
@@ -304,7 +306,10 @@ internal fun Miniatura(item: ItemGaleria, lado: Int, guardar: Boolean, modifier:
             if (c != null && fid != null) img = Miniaturas.bitmap(c, fid, lado, guardar, ajustar)?.asImageBitmap()
         }
     }
-    Box(modifier) {
+    val alfaEntrada by animateFloatAsState(
+        if (mini != null || img != null) 1f else 0f, tween(350), label = "alfaEntrada"
+    )
+    Box(modifier.graphicsLayer { alpha = alfaEntrada }) {
         mini?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
@@ -362,8 +367,10 @@ private fun Celda(
         if (presionado) 32.dp else if (seleccionado) 28.dp else 16.dp,
         spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "radio"
     )
+    DisposableEffect(item.id) { onDispose { Origen.celdas.remove(item.id) } }
     Box(
         modifier.aspectRatio(1f)
+            .onGloballyPositioned { Origen.celdas[item.id] = it.boundsInWindow() }
             .graphicsLayer {
                 scaleX = esc.value * escSel
                 scaleY = esc.value * escSel
@@ -382,7 +389,7 @@ private fun Celda(
             LocalContext.current.resources.displayMetrics.density / 4f).roundToInt().coerceAtLeast(96)
         Miniatura(item, lado, true, Modifier.fillMaxSize(), ajustar = true)
         if (item.esVideo) {
-            DuracionVideo(item.id, Modifier.align(Alignment.BottomStart).padding(6.dp))
+            InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(8.dp), 28.dp)
         }
         if (favorito) {
             Icon(
