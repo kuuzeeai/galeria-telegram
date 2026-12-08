@@ -119,6 +119,10 @@ private fun ListaAlbumes(
 
     Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
             title = { Text("Álbumes", style = MaterialTheme.typography.headlineLargeEmphasized) },
             subtitle = { Text(if (nombres.size == 1) "1 álbum" else "${nombres.size} álbumes") },
             scrollBehavior = scroll
@@ -313,6 +317,10 @@ private fun DetalleAlbum(
 
     Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
             title = {
                 Text(
                     nombre,

@@ -157,7 +157,7 @@ fun PantallaPrivada(
     // Atrás cierra la privada; la selección, el selector y el visor tienen su propio atrás, que tiene prioridad
     BackHandler { alCerrar() }
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).pointerInput(Unit) {}) {
+    Box(modifier.fillMaxSize().fondoVivo().pointerInput(Unit) {}) {
         if (!desbloqueada) {
             PuertaPrivada(
                 nueva = !tieneClave,
@@ -312,7 +312,7 @@ private fun ContenidoPrivada(
         Spacer(
             Modifier.fillMaxWidth()
                 .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(MaterialTheme.colorScheme.surface)
+                .fondoVivo()
         )
         val cabecera: @Composable () -> Unit = {
             Row(
@@ -496,12 +496,12 @@ internal fun SelectorPrivada(
         marcados = if (x.id in marcados) marcados - x.id else marcados + x.id
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).pointerInput(Unit) {}) {
+    Box(Modifier.fillMaxSize().fondoVivo().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize()) {
             Spacer(
                 Modifier.fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(MaterialTheme.colorScheme.surface)
+                    .fondoVivo()
             )
             Box(Modifier.fillMaxSize()) {
                 Cuadricula(

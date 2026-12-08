@@ -57,6 +57,10 @@ fun Ajustes(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
             title = { Text("Ajustes", style = MaterialTheme.typography.headlineLargeEmphasized) },
             navigationIcon = {
                 FilledTonalIconButton(

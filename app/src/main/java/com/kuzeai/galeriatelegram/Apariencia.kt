@@ -42,6 +42,7 @@ internal fun ColorScheme.negroPuro() = copy(
 @Composable
 internal fun PanelApariencia() {
     val ctx = LocalContext.current
+    SelectorFondo()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Negro puro", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         Switch(checked = Apariencia.negro(ctx), onCheckedChange = { Apariencia.fijarNegro(ctx, it) })

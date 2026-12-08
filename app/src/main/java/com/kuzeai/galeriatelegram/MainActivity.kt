@@ -296,7 +296,7 @@ fun Pantalla() {
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { _ ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().fondoVivo()) {
             if (estado is TelegramAuth.Estado.Listo) {
                 CapaPestana(!verAjustes && pestana == 0, progresoAtras) {
                     Galeria(
@@ -447,6 +447,10 @@ private fun PantallaAcceso(estado: TelegramAuth.Estado, cargando: Boolean, error
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
             title = { Text("TeleGalería", style = MaterialTheme.typography.headlineLargeEmphasized) },
             subtitle = { Text(subtitulo(estado)) },
             scrollBehavior = scroll

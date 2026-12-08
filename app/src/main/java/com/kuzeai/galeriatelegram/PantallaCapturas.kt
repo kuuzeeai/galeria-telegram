@@ -40,7 +40,7 @@ fun PantallaCapturas(
     var navegables by remember { mutableStateOf<List<ItemGaleria>>(emptyList()) }
     val lista = remember(elementos) { elementos?.filter { esCaptura(it) } ?: emptyList() }
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).pointerInput(Unit) {}) {
+    Box(modifier.fillMaxSize().fondoVivo().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
             val cabecera: @Composable () -> Unit = {

@@ -32,7 +32,7 @@ fun PantallaFavoritos(
         Spacer(
             Modifier.fillMaxWidth()
                 .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(MaterialTheme.colorScheme.surface)
+                .fondoVivo()
         )
         val cabecera: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 40.dp, bottom = 12.dp)) {

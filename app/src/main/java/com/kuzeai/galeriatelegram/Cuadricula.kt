@@ -133,6 +133,7 @@ internal fun Cuadricula(
         r
     }
     val etiquetas = remember(grupos) { grupos.map { etiquetaMes(it.dia) } }
+    ColoresDeFondo(lista, estado, if (conCarrusel) elegirDelDia(listaCarrusel ?: lista) else null)
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = estado,
@@ -156,7 +157,7 @@ internal fun Cuadricula(
             grupos.forEach { g ->
                 stickyHeader(key = "dia-${g.dia.toEpochDay()}") {
                     Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                        Modifier.fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -164,8 +165,11 @@ internal fun Cuadricula(
                             tituloDia(g.dia, hoy),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
                         )
+                        Spacer(Modifier.weight(1f))
                         Box(
                             Modifier.background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
                                 .padding(horizontal = 12.dp, vertical = 4.dp)

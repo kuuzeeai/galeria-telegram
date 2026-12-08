@@ -153,12 +153,12 @@ fun PantallaPapelera(
         marcados = if (x.id in marcados) marcados - x.id else marcados + x.id
     }
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).pointerInput(Unit) {}) {
+    Box(modifier.fillMaxSize().fondoVivo().pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize()) {
             Spacer(
                 Modifier.fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(MaterialTheme.colorScheme.surface)
+                    .fondoVivo()
             )
             Box(Modifier.fillMaxSize()) {
                 if (lista.isEmpty()) {
