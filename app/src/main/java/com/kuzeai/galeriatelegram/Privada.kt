@@ -51,7 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -194,7 +199,9 @@ private fun CampoClave(
     etiqueta: String,
     fondo: Color,
     transformacion: VisualTransformation = PasswordVisualTransformation(),
-    extremo: (@Composable () -> Unit)? = null
+    extremo: (@Composable () -> Unit)? = null,
+    accion: ImeAction = ImeAction.Done,
+    alAccion: (() -> Unit)? = null
 ) {
     TextField(
         value = valor,
@@ -203,6 +210,8 @@ private fun CampoClave(
         shape = CircleShape,
         placeholder = { Text(etiqueta) },
         visualTransformation = transformacion,
+        keyboardOptions = KeyboardOptions(imeAction = accion),
+        keyboardActions = if (alAccion == null) KeyboardActions.Default else KeyboardActions(onDone = { alAccion() }, onNext = { alAccion() }, onGo = { alAccion() }),
         trailingIcon = extremo,
         colors = TextFieldDefaults.colors(
             focusedIndicatorColor = Color.Transparent,
@@ -221,6 +230,9 @@ private fun PuertaPrivada(nueva: Boolean, alEnviar: (String, String) -> String?,
     var error by remember { mutableStateOf<String?>(null) }
     var ver by remember { mutableStateOf(false) }
     val transformacion = if (ver) VisualTransformation.None else PasswordVisualTransformation()
+    val foco = LocalFocusManager.current
+    val enviar: () -> Unit = { error = alEnviar(clave, repetir) }
+    val siguiente: () -> Unit = { foco.moveFocus(FocusDirection.Down) }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -246,13 +258,17 @@ private fun PuertaPrivada(nueva: Boolean, alEnviar: (String, String) -> String?,
             etiqueta = "Contraseña",
             fondo = MaterialTheme.colorScheme.surfaceContainerHigh,
             transformacion = transformacion,
-            extremo = { TextButton(onClick = { ver = !ver }) { Text(if (ver) "Ocultar" else "Ver") } }
+            extremo = { TextButton(onClick = { ver = !ver }) { Text(if (ver) "Ocultar" else "Ver") } },
+            accion = if (nueva) ImeAction.Next else ImeAction.Done,
+            alAccion = if (nueva) siguiente else enviar
         )
         if (nueva) {
             Spacer(Modifier.height(8.dp))
             CampoClave(
                 valor = repetir,
                 alCambiar = { repetir = it; error = null },
+                accion = ImeAction.Done,
+                alAccion = enviar,
                 etiqueta = "Repite la contraseña",
                 fondo = MaterialTheme.colorScheme.surfaceContainerHigh,
                 transformacion = transformacion
@@ -460,10 +476,13 @@ private fun ContenidoPrivada(
 
 /** El "+" de la carpeta privada: la galería normal para elegir qué mover. */
 @Composable
-private fun SelectorPrivada(
+internal fun SelectorPrivada(
     elementos: List<ItemGaleria>?,
     privados: Set<Long>,
     favoritos: Set<Long>,
+    titulo: String = "Mover a privada",
+    subtitulo: String = "Toca las fotos y videos que quieras esconder.",
+    boton: String = "Mover",
     alAgregar: (Set<Long>) -> Unit,
     alCerrar: () -> Unit
 ) {
@@ -492,9 +511,9 @@ private fun SelectorPrivada(
                     favoritos = favoritos,
                     cabecera = {
                         Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 72.dp, bottom = 12.dp)) {
-                            Text("Mover a privada", style = MaterialTheme.typography.headlineLargeEmphasized)
+                            Text(titulo, style = MaterialTheme.typography.headlineLargeEmphasized)
                             Text(
-                                "Toca las fotos y videos que quieras esconder.",
+                                subtitulo,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -527,7 +546,7 @@ private fun SelectorPrivada(
                         FilledTonalButton(
                             enabled = marcados.isNotEmpty(),
                             onClick = { alAgregar(marcados) }
-                        ) { Text("Mover") }
+                        ) { Text(boton) }
                     }
                 }
             }

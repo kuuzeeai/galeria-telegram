@@ -196,6 +196,8 @@ fun Pantalla() {
     remember(ctx) { Papelera.iniciar(ctx) }
     val papelera by Papelera.estado.collectAsState()
     var verPapelera by remember { mutableStateOf(false) }
+    // Álbum al que se le están agregando fotos y videos con el botón + (null = cerrado)
+    var agregarAAlbum by remember { mutableStateOf<String?>(null) }
     val visibles = remember(elementos, privados, papelera) {
         if (privados.isEmpty() && papelera.isEmpty()) elementos
         else elementos?.filter { it.id !in privados && it.id !in papelera }
@@ -321,6 +323,7 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes,
                         alFavoritos = { busqueda = false; pestana = 2 },
                         alPrivada = { verPrivada = true },
+                        alAgregar = { agregarAAlbum = it },
                         alPapelera = { verPapelera = true },
                         alAjustes = { busqueda = false; verAjustes = true }
                     )
@@ -368,6 +371,28 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes,
                         alCerrar = { verPrivada = false }
                     )
+                }
+                agregarAAlbum?.takeIf { it in albumes }?.let { n ->
+                    Box(Modifier.fillMaxSize().zIndex(3f)) {
+                        SelectorPrivada(
+                            elementos = visibles,
+                            privados = albumes[n] ?: emptySet(),
+                            favoritos = favoritos,
+                            titulo = "Agregar a «$n»",
+                            subtitulo = "Toca las fotos y videos que quieras agregar.",
+                            boton = "Agregar",
+                            alAgregar = { ids ->
+                                guardarAlbumes(albumes + (n to ((albumes[n] ?: emptySet()) + ids)))
+                                agregarAAlbum = null
+                                android.widget.Toast.makeText(
+                                    ctx,
+                                    if (ids.size == 1) "Agregado al álbum" else "${ids.size} agregados al álbum",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            alCerrar = { agregarAAlbum = null }
+                        )
+                    }
                 }
                 if (verPapelera) {
                     // Al abrirla también se revisa si algo ya cumplió los 30 días

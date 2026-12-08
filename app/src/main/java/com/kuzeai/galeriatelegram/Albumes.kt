@@ -34,7 +34,8 @@ fun Albumes(
     alFavoritos: () -> Unit = {},
     alPrivada: () -> Unit = {},
     alPapelera: () -> Unit = {},
-    alAjustes: () -> Unit = {}
+    alAjustes: () -> Unit = {},
+    alAgregar: (String) -> Unit = {}
 ) {
     var albumAbierto by rememberSaveable { mutableStateOf<String?>(null) }
     val actual = albumAbierto?.takeIf { it in albumes }
@@ -65,6 +66,7 @@ fun Albumes(
             albumes = albumes,
             guardarAlbumes = guardarAlbumes,
             atras = { albumAbierto = null },
+            alAgregar = { alAgregar(actual) },
             alRenombrar = { n ->
                 if (n.isNotBlank() && (n == actual || n !in albumes)) {
                     val nuevo = LinkedHashMap<String, Set<Long>>()
@@ -209,15 +211,12 @@ private fun BurbujaColeccion(icono: Int, texto: String, modifier: Modifier, alTo
         onClick = alTocar,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.height(64.dp)
+        modifier = modifier.height(52.dp)
     ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Box(Modifier.fillMaxSize()) {
             Icon(
                 painterResource(icono), null,
-                Modifier.size(22.dp),
+                Modifier.align(Alignment.CenterStart).padding(start = 18.dp).size(22.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
@@ -225,7 +224,8 @@ private fun BurbujaColeccion(icono: Int, texto: String, modifier: Modifier, alTo
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 12.dp)
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 44.dp)
             )
         }
     }
@@ -272,6 +272,7 @@ private fun DetalleAlbum(
     albumes: Map<String, Set<Long>>,
     guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
     atras: () -> Unit,
+    alAgregar: () -> Unit,
     alRenombrar: (String) -> Unit,
     alEliminar: () -> Unit
 ) {
@@ -306,6 +307,9 @@ private fun DetalleAlbum(
                 }
             },
             actions = {
+                IconButton(onClick = alAgregar) {
+                    Icon(painterResource(R.drawable.ic_agregar), contentDescription = "Agregar al álbum")
+                }
                 IconButton(onClick = { texto = nombre; dialogo = 1 }) {
                     Icon(painterResource(R.drawable.ic_editar), contentDescription = "Renombrar álbum")
                 }
@@ -324,7 +328,7 @@ private fun DetalleAlbum(
                 ) {
                     Text("Álbum vacío", style = MaterialTheme.typography.titleLargeEmphasized)
                     Text(
-                        "Abre una foto o video en la galería y elige «Agregar al álbum».",
+                        "Toca + para agregar fotos y videos de tu galería.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }

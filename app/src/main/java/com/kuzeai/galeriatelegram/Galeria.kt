@@ -239,7 +239,7 @@ fun Galeria(
                     }
                 }
             },
-            modifier = Modifier.fillMaxSize().alZoomConDosDedos(alPrivada).pointerInput(Unit) {
+            modifier = Modifier.fillMaxSize().pointerInput(Unit) {
                 // Deslizar a un lado u otro cambia entre Todo, Fotos y Videos
                 var total = 0f
                 val umbral = 80.dp.toPx()
@@ -316,7 +316,7 @@ fun Galeria(
                     CuadriculaSeleccionable(
                         lista = visibles,
                         estado = cuadricula,
-                        conCarrusel = filtro == 0 && texto.isBlank() && visibles.size >= 3,
+                        conCarrusel = texto.isBlank() && visibles.size >= 3,
                         favoritos = favoritos,
                         elementos = elementos,
                         alCargar = alCargar,

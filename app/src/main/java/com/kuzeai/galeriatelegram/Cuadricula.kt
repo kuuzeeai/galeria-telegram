@@ -200,7 +200,7 @@ private fun elegirDelDia(lista: List<ItemGaleria>): List<ItemGaleria> {
         val (viejos, nuevos) = fotos.partition { it.fecha <= limite }
         return viejos.shuffled(azar) + nuevos.shuffled(azar)
     }
-    val (verticales, otras) = lista.filter { !it.esVideo }.partition { it.vertical == true }
+    val (verticales, otras) = lista.filter { !it.esVideo }.ifEmpty { lista }.partition { it.vertical == true }
     return (ordenar(verticales) + ordenar(otras)).take(5)
 }
 
@@ -213,7 +213,12 @@ private fun Carrusel(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
     // Baja de antemano las 5 originales y borra las del día anterior para no ocupar espacio
     LaunchedEffect(items) {
         val c = TelegramAuth.cliente ?: return@LaunchedEffect
-        items.forEach { Miniaturas.grande(c, it.archivoId, 1080) }
+        items.forEach { x ->
+            if (x.esVideo) x.miniId?.let { Miniaturas.bitmap(c, it, 1080, true) }
+            else Miniaturas.grande(c, x.archivoId, 1080)
+        }
+        // Con videos no se toca la lista de originales del día: ahí solo se guardan fotos
+        if (items.any { it.esVideo }) return@LaunchedEffect
         val prefs = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
         val hoy = items.map { it.archivoId }
         prefs.getString("carrusel_archivos", "")!!
@@ -255,6 +260,7 @@ private fun Carrusel(lista: List<ItemGaleria>, alTocar: (ItemGaleria) -> Unit) {
                     .clickable { alTocar(x) }
             ) {
                 ImagenGrande(x, Modifier.fillMaxSize())
+                if (x.esVideo) InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(16.dp))
             }
         }
     }
@@ -315,8 +321,8 @@ private fun ImagenGrande(item: ItemGaleria, modifier: Modifier) {
             mini = withContext(Dispatchers.Default) { Miniaturas.decodificarMini(item.id, datos) }
         }
         if (grande == null) {
-            item.miniId?.let { chica = Miniaturas.bitmap(c, it, 640, true)?.asImageBitmap() }
-            grande = Miniaturas.grande(c, item.archivoId, 1080)?.asImageBitmap()
+            item.miniId?.let { chica = Miniaturas.bitmap(c, it, if (item.esVideo) 1080 else 640, true)?.asImageBitmap() }
+            if (!item.esVideo) grande = Miniaturas.grande(c, item.archivoId, 1080)?.asImageBitmap()
         }
     }
     Box(modifier) {
