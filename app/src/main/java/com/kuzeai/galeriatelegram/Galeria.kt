@@ -316,14 +316,20 @@ fun Galeria(
                     CuadriculaSeleccionable(
                         lista = visibles,
                         estado = cuadricula,
-                        conCarrusel = texto.isBlank() && visibles.size >= 3,
+                        conCarrusel = texto.isBlank() && visibles.size >= 3 &&
+                            (filtro != 2 || elementos.any { !it.esVideo }),
                         favoritos = favoritos,
+                        listaCarrusel = if (filtro == 2) elementos else null,
                         elementos = elementos,
                         alCargar = alCargar,
                         albumes = albumes,
                         guardarAlbumes = guardarAlbumes,
                         cabecera = cabecera
-                    ) { navegables = visibles; abierto = it }
+                    ) {
+                        // Una foto del carrusel puede no estar en la lista de «Videos»
+                        navegables = if (it in visibles) visibles else elementos.filter { x -> !x.esVideo }
+                        abierto = it
+                    }
                 }
             }
         }

@@ -189,7 +189,6 @@ fun Pantalla() {
     var privados by remember { mutableStateOf(Privada.leer(ctx)) }
     var verPrivada by remember { mutableStateOf(false) }
     var verCapturas by remember { mutableStateOf(false) }
-    var verDuplicados by remember { mutableStateOf(false) }
     var ordenBurbujas by remember { mutableStateOf(OrdenBurbujas.leer(ctx)) }
     var portadas by remember { mutableStateOf(Portadas.leer(ctx)) }
     val guardarPrivados = { nuevo: Set<Long> ->
@@ -327,7 +326,6 @@ fun Pantalla() {
                         guardarAlbumes = guardarAlbumes,
                         alFavoritos = { busqueda = false; pestana = 2 },
                         alCapturas = { verCapturas = true },
-                        alDuplicados = { verDuplicados = true },
                         ordenBurbujas = ordenBurbujas,
                         alOrdenarBurbujas = { nuevo ->
                             ordenBurbujas = nuevo
@@ -420,18 +418,6 @@ fun Pantalla() {
                         albumes = albumes,
                         guardarAlbumes = guardarAlbumes,
                         alCerrar = { verCapturas = false }
-                    )
-                }
-                if (verDuplicados) {
-                    PantallaDuplicados(
-                        modifier = Modifier.zIndex(3f),
-                        elementos = visibles,
-                        alCargar = alCargarVisibles,
-                        favoritos = favoritos,
-                        alFavorito = alFavorito,
-                        albumes = albumes,
-                        guardarAlbumes = guardarAlbumes,
-                        alCerrar = { verDuplicados = false }
                     )
                 }
                 if (verPapelera) {

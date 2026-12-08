@@ -8,7 +8,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,12 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 
-/** Una burbuja de la parrilla de colecciones (Favoritos, Capturas, Duplicados...). */
+/** Una burbuja de la parrilla de colecciones (Favoritos, Capturas, Privada...). */
 internal class DatosBurbuja(val icono: Int, val texto: String, val alTocar: () -> Unit)
 
 /** Orden de las burbujas, guardado en el teléfono. */
 object OrdenBurbujas {
-    val porDefecto = listOf("favoritos", "capturas", "duplicados", "privada", "papelera", "ajustes")
+    val porDefecto = listOf("favoritos", "capturas", "privada", "papelera", "ajustes")
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("galeria", Context.MODE_PRIVATE)
 
@@ -113,6 +115,9 @@ internal fun BurbujasColeccion(
     val filas = (lista.size + 1) / 2
 
     fun anchoCelda(): Float = if (ancho > 0) (ancho - sepPx) / 2f else 0f
+    // Si sobra una burbuja sola en la última fila, esa burbuja se alarga de lado a lado
+    fun esAncha(i: Int): Boolean = lista.size % 2 == 1 && i == lista.size - 1
+    fun anchoDe(i: Int): Float = if (esAncha(i)) ancho.toFloat() else anchoCelda()
     fun posicion(i: Int): Offset =
         Offset((i % 2) * (anchoCelda() + sepPx), (i / 2) * (altoPx + sepPx))
 
@@ -136,7 +141,7 @@ internal fun BurbujasColeccion(
                         Modifier
                             .offset { IntOffset(pos.x.roundToInt(), pos.y.roundToInt()) }
                             .size(
-                                with(densidad) { anchoCelda().toDp() },
+                                with(densidad) { anchoDe(i).toDp() },
                                 with(densidad) { altoPx.toDp() }
                             )
                             .zIndex(if (activo) 1f else 0f)
@@ -163,7 +168,7 @@ internal fun BurbujasColeccion(
                                         val actual = lista.indexOf(clave)
                                         if (actual >= 0) {
                                             val centro = posicion(actual) + movimiento +
-                                                Offset(anchoCelda() / 2f, altoPx / 2f)
+                                                Offset(anchoDe(actual) / 2f, altoPx / 2f)
                                             val col = if (centro.x < ancho / 2f) 0 else 1
                                             val fila = (centro.y / (altoPx + sepPx)).toInt()
                                                 .coerceIn(0, filas - 1)
@@ -182,7 +187,7 @@ internal fun BurbujasColeccion(
                             }
                             .graphicsLayer { scaleX = escala; scaleY = escala }
                     ) {
-                        Burbuja(datos, activo) { if (arrastrado == null) datos.alTocar() }
+                        Burbuja(datos, activo, esAncha(i)) { if (arrastrado == null) datos.alTocar() }
                     }
                 }
             }
@@ -191,7 +196,7 @@ internal fun BurbujasColeccion(
 }
 
 @Composable
-private fun Burbuja(datos: DatosBurbuja, activo: Boolean, alTocar: () -> Unit) {
+private fun Burbuja(datos: DatosBurbuja, activo: Boolean, ancha: Boolean, alTocar: () -> Unit) {
     Surface(
         onClick = alTocar,
         shape = CircleShape,
@@ -201,19 +206,40 @@ private fun Burbuja(datos: DatosBurbuja, activo: Boolean, alTocar: () -> Unit) {
         modifier = Modifier.fillMaxSize()
     ) {
         Box(Modifier.fillMaxSize()) {
-            Icon(
-                painterResource(datos.icono), null,
-                Modifier.align(Alignment.CenterStart).padding(start = 18.dp).size(22.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                datos.texto,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 44.dp)
-            )
+            if (ancha) {
+                // Burbuja alargada: icono y título juntos, centrados
+                Row(
+                    Modifier.align(Alignment.Center),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        painterResource(datos.icono), null,
+                        Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        datos.texto,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Icon(
+                    painterResource(datos.icono), null,
+                    Modifier.align(Alignment.CenterStart).padding(start = 18.dp).size(22.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    datos.texto,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 44.dp)
+                )
+            }
         }
     }
 }

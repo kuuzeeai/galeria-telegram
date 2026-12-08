@@ -109,6 +109,7 @@ internal fun Cuadricula(
     estado: LazyGridState,
     conCarrusel: Boolean,
     favoritos: Set<Long>,
+    listaCarrusel: List<ItemGaleria>? = null,
     cabecera: (@Composable () -> Unit)? = null,
     seleccion: Set<Long> = emptySet(),
     alSeleccionar: ((ItemGaleria) -> Unit)? = null,
@@ -141,7 +142,7 @@ internal fun Cuadricula(
             // El carrusel va arriba del todo y, debajo, la cabecera (en la galería: Todo / Fotos / Videos)
             if (conCarrusel) {
                 item(key = "carrusel", span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.padding(horizontal = 12.dp)) { Carrusel(lista, alTocar) }
+                    Box(Modifier.padding(horizontal = 12.dp)) { Carrusel(listaCarrusel ?: lista, alTocar) }
                 }
             }
             if (cabecera != null) {

@@ -32,7 +32,6 @@ fun Albumes(
     albumes: Map<String, Set<Long>>,
     guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
     alCapturas: () -> Unit = {},
-    alDuplicados: () -> Unit = {},
     ordenBurbujas: List<String> = OrdenBurbujas.porDefecto,
     alOrdenarBurbujas: (List<String>) -> Unit = {},
     portadas: Map<String, Long> = emptyMap(),
@@ -54,7 +53,6 @@ fun Albumes(
             albumes = albumes,
             alFavoritos = alFavoritos,
             alCapturas = alCapturas,
-            alDuplicados = alDuplicados,
             ordenBurbujas = ordenBurbujas,
             alOrdenarBurbujas = alOrdenarBurbujas,
             portadas = portadas,
@@ -109,7 +107,6 @@ private fun ListaAlbumes(
     ordenBurbujas: List<String> = OrdenBurbujas.porDefecto,
     alOrdenarBurbujas: (List<String>) -> Unit = {},
     alCapturas: () -> Unit = {},
-    alDuplicados: () -> Unit = {},
     alFavoritos: () -> Unit = {},
     alPrivada: () -> Unit = {},
     alPapelera: () -> Unit = {},
@@ -149,7 +146,6 @@ private fun ListaAlbumes(
                     burbujas = mapOf(
                         "favoritos" to DatosBurbuja(R.drawable.ic_corazon_lleno, "Favoritos", alFavoritos),
                         "capturas" to DatosBurbuja(R.drawable.ic_captura, "Capturas", alCapturas),
-                        "duplicados" to DatosBurbuja(R.drawable.ic_duplicados, "Duplicados", alDuplicados),
                         "privada" to DatosBurbuja(R.drawable.ic_candado, "Carpeta privada", alPrivada),
                         "papelera" to DatosBurbuja(R.drawable.ic_borrar, "Papelera", alPapelera),
                         "ajustes" to DatosBurbuja(R.drawable.ic_ajustes, "Ajustes", alAjustes)
