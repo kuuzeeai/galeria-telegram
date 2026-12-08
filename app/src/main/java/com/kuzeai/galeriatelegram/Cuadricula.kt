@@ -110,6 +110,7 @@ internal fun Cuadricula(
     conCarrusel: Boolean,
     favoritos: Set<Long>,
     listaCarrusel: List<ItemGaleria>? = null,
+    insignias: Map<Long, String>? = null,
     cabecera: (@Composable () -> Unit)? = null,
     seleccion: Set<Long> = emptySet(),
     alSeleccionar: ((ItemGaleria) -> Unit)? = null,
@@ -179,7 +180,8 @@ internal fun Cuadricula(
                         x, x.id in favoritos, Modifier.animateItem(),
                         seleccionado = x.id in seleccion,
                         modoSeleccion = seleccion.isNotEmpty(),
-                        alMantener = null
+                        alMantener = null,
+                        insignia = insignias?.get(x.id)
                     ) {
                         if (seleccion.isNotEmpty() && alSeleccionar != null) alSeleccionar(x) else alTocar(x)
                     }
@@ -342,6 +344,7 @@ private fun Celda(
     seleccionado: Boolean = false,
     modoSeleccion: Boolean = false,
     alMantener: (() -> Unit)? = null,
+    insignia: String? = null,
     alTocar: () -> Unit
 ) {
     val fuente = remember { MutableInteractionSource() }
@@ -385,6 +388,21 @@ private fun Celda(
                 painterResource(R.drawable.ic_corazon_lleno), null,
                 Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp),
                 tint = Color.White
+            )
+        }
+        if (insignia != null) {
+            // Papelera: días que le quedan; en rojo cuando faltan 3 o menos
+            val urgente = (insignia.takeWhile { it.isDigit() }.toIntOrNull() ?: 0) <= 3
+            Text(
+                insignia,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (urgente) MaterialTheme.colorScheme.onErrorContainer else Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                    .background(
+                        if (urgente) MaterialTheme.colorScheme.errorContainer else Color.Black.copy(alpha = 0.55f),
+                        CircleShape
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }
         if (modoSeleccion) {

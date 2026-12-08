@@ -127,6 +127,27 @@ private suspend fun cargarAlEntrar(ctx: Context): List<ItemGaleria>? {
     return if (vacioConfirmado) emptyList() else null
 }
 
+private val FILTROS_RAPIDOS = listOf("Hoy", "Esta semana", "Este mes", "Favoritos", "Pesados", "GIFs")
+
+/** Atajos bajo el buscador; tocar el que ya está marcado lo quita. */
+@Composable
+private fun FiltrosRapidos(seleccion: Int, alElegir: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FILTROS_RAPIDOS.forEachIndexed { i, t ->
+            FilterChip(
+                selected = seleccion == i,
+                onClick = { alElegir(if (seleccion == i) -1 else i) },
+                shape = CircleShape,
+                label = { Text(t) }
+            )
+        }
+    }
+}
+
 @Composable
 private fun CabeceraGaleria(
     filtro: Int,
@@ -168,6 +189,7 @@ fun Galeria(
     var navegables by remember { mutableStateOf<List<ItemGaleria>>(emptyList()) }
     var texto by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
+    var rapido by remember { mutableIntStateOf(-1) }
     val foco = remember { FocusRequester() }
     val etiquetasVersion by Etiquetado.version.collectAsState()
     val analizando by Etiquetado.pendientes.collectAsState()
@@ -187,7 +209,7 @@ fun Galeria(
         if (nuevos != null) alCargar(nuevos) else fallo = true
     }
     LaunchedEffect(busqueda) {
-        if (busqueda) { delay(150); runCatching { foco.requestFocus() } } else texto = ""
+        if (busqueda) { delay(150); runCatching { foco.requestFocus() } } else { texto = ""; rapido = -1 }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -197,6 +219,7 @@ fun Galeria(
                 .background(MaterialTheme.colorScheme.surface)
         )
         AnimatedVisibility(visible = busqueda, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
+            Column {
             TextField(
                 value = texto,
                 onValueChange = { texto = it },
@@ -218,6 +241,8 @@ fun Galeria(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                     .focusRequester(foco)
             )
+            FiltrosRapidos(rapido) { rapido = it }
+            }
         }
         var refrescando by remember { mutableStateOf(false) }
         val alRefrescar = rememberCoroutineScope()
@@ -279,10 +304,25 @@ fun Galeria(
                     }
                 }
             } else {
-                val visibles = remember(elementos, texto, filtro, etiquetasVersion) {
+                val visibles = remember(elementos, texto, filtro, etiquetasVersion, rapido, favoritos) {
+                    val ahora = java.time.ZonedDateTime.now()
+                    val inicioHoy = ahora.toLocalDate().atStartOfDay(ahora.zone).toEpochSecond()
+                    val desde = when (rapido) {
+                        0 -> inicioHoy
+                        1 -> inicioHoy - 6L * 86_400L
+                        2 -> ahora.toLocalDate().withDayOfMonth(1).atStartOfDay(ahora.zone).toEpochSecond()
+                        else -> 0L
+                    }
                     elementos.filter {
                         (filtro == 0 || (filtro == 1 && !it.esVideo) || (filtro == 2 && it.esVideo)) &&
-                            (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true) || Etiquetado.coincide(it.id, texto))
+                            (texto.isBlank() || it.nombre.contains(texto, ignoreCase = true) || Etiquetado.coincide(it.id, texto)) &&
+                            when (rapido) {
+                                0, 1, 2 -> it.fecha.toLong() >= desde
+                                3 -> it.id in favoritos
+                                4 -> it.esVideo && it.tamano >= 100L * 1024 * 1024
+                                5 -> it.nombre.endsWith(".gif", ignoreCase = true)
+                                else -> true
+                            }
                     }
                 }
                 if (visibles.isEmpty()) {
@@ -316,7 +356,7 @@ fun Galeria(
                     CuadriculaSeleccionable(
                         lista = visibles,
                         estado = cuadricula,
-                        conCarrusel = texto.isBlank() && visibles.size >= 3 &&
+                        conCarrusel = texto.isBlank() && rapido < 0 && visibles.size >= 3 &&
                             (filtro != 2 || elementos.any { !it.esVideo }),
                         favoritos = favoritos,
                         listaCarrusel = if (filtro == 2) elementos else null,

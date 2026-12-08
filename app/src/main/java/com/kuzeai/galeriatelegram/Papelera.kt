@@ -141,6 +141,12 @@ fun PantallaPapelera(
     val masProximo = remember(lista, papelera) {
         lista.minOfOrNull { Papelera.diasRestantes(papelera[it.id] ?: 0L) }
     }
+    val insignias = remember(lista, papelera) {
+        lista.associate {
+            val d = Papelera.diasRestantes(papelera[it.id] ?: 0L)
+            it.id to (if (d == 0) "Hoy" else "$d d")
+        }
+    }
     BackHandler { if (marcados.isNotEmpty()) marcados = emptySet() else alCerrar() }
 
     val alternar = { x: ItemGaleria ->
@@ -175,6 +181,7 @@ fun PantallaPapelera(
                         estado = estado,
                         conCarrusel = false,
                         favoritos = favoritos,
+                        insignias = insignias,
                         cabecera = {
                             Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 72.dp, bottom = 12.dp)) {
                                 Text("Papelera", style = MaterialTheme.typography.headlineLargeEmphasized)

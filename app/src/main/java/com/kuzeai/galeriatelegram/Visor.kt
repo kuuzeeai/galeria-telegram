@@ -29,6 +29,9 @@ import android.view.Window
 import android.util.LruCache
 import android.widget.Toast
 import android.widget.VideoView
+import android.widget.ImageView
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -104,6 +107,21 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
+/** GIF animado (Android 9 o más). */
+@androidx.annotation.RequiresApi(28)
+private fun crearVistaGif(ctx: Context, ruta: String): ImageView = ImageView(ctx).apply {
+    scaleType = ImageView.ScaleType.FIT_CENTER
+    try {
+        val d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(File(ruta)))
+        setImageDrawable(d)
+        (d as? AnimatedImageDrawable)?.let {
+            it.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+            it.start()
+        }
+    } catch (e: Exception) {
+    }
+}
+
 @Composable
 private fun PaginaVisor(
     item: ItemGaleria,
@@ -123,6 +141,7 @@ private fun PaginaVisor(
 ) {
     val ctxPagina = LocalContext.current
     val automatica = remember { Reproduccion.automatica(ctxPagina) }
+    val reanudar = remember { Reproduccion.reanudar(ctxPagina) }
     val gestosActual by rememberUpdatedState(gestos)
     val dobleToqueActual by rememberUpdatedState(alDobleToqueVideo)
     val saltoActual by rememberUpdatedState(alSaltoVideo)
@@ -131,6 +150,7 @@ private fun PaginaVisor(
     var chica by remember(item.id) { mutableStateOf<Bitmap?>(null) }
     var ruta by remember(item.id) { mutableStateOf<String?>(null) }
     var fallo by remember(item.id) { mutableStateOf(false) }
+    var gifRuta by remember(item.id) { mutableStateOf<String?>(null) }
     var avance by remember(item.id) { mutableFloatStateOf(-1f) }
     var escala by remember(item.id) { mutableFloatStateOf(1f) }
     var desp by remember(item.id) { mutableStateOf(Offset.Zero) }
@@ -149,8 +169,13 @@ private fun PaginaVisor(
         if (!item.esVideo) {
             delay(150)
             registrar(item.archivoId)
-            if (bajarArchivo(c, item.archivoId) { avance = it } == null) {
+            val rutaFoto = bajarArchivo(c, item.archivoId) { avance = it }
+            if (rutaFoto == null) {
                 fallo = true
+                return@LaunchedEffect
+            }
+            if (item.nombre.endsWith(".gif", ignoreCase = true) && Build.VERSION.SDK_INT >= 28) {
+                gifRuta = rutaFoto
                 return@LaunchedEffect
             }
             val b = Miniaturas.bitmap(c, item.archivoId, 2048, false)
@@ -196,8 +221,17 @@ private fun PaginaVisor(
         ) {
             val g = grande
             val r = ruta
+            val gif = gifRuta
             if (g != null) {
                 Image(g.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            } else if (gif != null && Build.VERSION.SDK_INT >= 28) {
+                key(item.id) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { x -> crearVistaGif(x, gif) },
+                        onRelease = { (it.drawable as? AnimatedImageDrawable)?.stop() }
+                    )
+                }
             } else if (item.esVideo && activa && r != null) {
                 key(item.id) {
                     AndroidView(
@@ -207,8 +241,19 @@ private fun PaginaVisor(
                                 setVideoPath(r)
                                 setOnPreparedListener { mp ->
                                     fijarMotor(mp)
-                                    mp.isLooping = bucle
-                                    if (automatica) start() else seekTo(1)
+                                    val dur = mp.duration
+                                    // Videos muy cortos (como un GIF) se repiten solos
+                                    mp.isLooping = bucle || dur in 1..8000
+                                    val guardado = if (reanudar && dur >= Reproduccion.MIN_LARGO)
+                                        Reproduccion.posicionGuardada(ctxPagina, item.id) else 0
+                                    val retomar = if (guardado in 1 until dur - 10_000) guardado else 0
+                                    if (retomar > 0) {
+                                        seekTo(retomar)
+                                        Toast.makeText(
+                                            ctxPagina, "Continuando desde ${tiempo(retomar)}", Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else if (!automatica) seekTo(1)
+                                    if (automatica) start()
                                 }
                                 setOnCompletionListener { alCompletar() }
                                 fijarVideo(this)
@@ -293,7 +338,7 @@ private fun PaginaVisor(
 
         if (fallo) {
             Text("No se pudo abrir", color = Color.White, modifier = Modifier.align(Alignment.Center))
-        } else if ((item.esVideo && activa && ruta == null) || (!item.esVideo && grande == null)) {
+        } else if ((item.esVideo && activa && ruta == null) || (!item.esVideo && grande == null && gifRuta == null)) {
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -355,7 +400,13 @@ internal fun Visor(
     val ctxVisor = LocalContext.current
     // Modo Reels (opción en Ajustes): si se abre un video, se recorre solo entre videos y vertical
     val reels = remember { Reproduccion.reels(ctxVisor) && item.esVideo }
-    val navegables = remember(lista, reels) { if (reels) lista.filter { it.esVideo } else lista }
+    val navegables = remember(lista, reels) {
+        if (reels) {
+            val videos = lista.filter { it.esVideo }
+            if (Reproduccion.reelsAleatorio(ctxVisor)) listOf(item) + videos.filter { it.id != item.id }.shuffled()
+            else videos
+        } else lista
+    }
     VisorInterno(
         item, navegables, reels, alBorrado, favoritos, alFavorito, carpetas, alAlternar, alNueva, cerrar
     )
@@ -409,8 +460,8 @@ private fun VisorInterno(
     fun acelerar(encender: Boolean) {
         val mp = motor ?: return
         if (encender == acelerado) return
-        if (encender && video?.isPlaying != true) return
-        val sonaba = video?.isPlaying == true
+        if (encender && !reproduciendo) return
+        val sonaba = reproduciendo
         try {
             mp.playbackParams = mp.playbackParams.setSpeed(if (encender) 2f else 1f)
             acelerado = encender
@@ -454,7 +505,7 @@ private fun VisorInterno(
         } else if (zona == 0) {
             if (brilloFrac < 0f) brilloFrac = brilloInicial(ventanaRef[0], ctx)
         } else {
-            seekInicio = video?.currentPosition ?: 0
+            seekInicio = posicion
             seekDestino = seekInicio
             seekTotal = 0f
             seekSalto = 0
@@ -524,12 +575,35 @@ private fun VisorInterno(
         zonaGesto = -1
     }
 
+    // La posición se lee fuera del hilo de la pantalla: en videos largos el reproductor puede tardar
+    // en contestar (por ejemplo al saltar a un minuto que aún no se ha bajado) y así no se traba el toque
+    val recordar = remember { Reproduccion.reanudar(ctx) }
     LaunchedEffect(video) {
+        val v = video ?: return@LaunchedEffect
+        val idVideo = actual.id
+        var ultimoGuardado = 0L
+        var guardadoEnPausa = false
         while (true) {
-            video?.let {
-                reproduciendo = it.isPlaying
-                if (!arrastrando) posicion = it.currentPosition
-                duracion = it.duration.coerceAtLeast(0)
+            val datos = withContext(Dispatchers.Default) {
+                try { intArrayOf(if (v.isPlaying) 1 else 0, v.currentPosition, v.duration) } catch (e: Exception) { null }
+            }
+            if (datos != null) {
+                reproduciendo = datos[0] == 1
+                if (!arrastrando) posicion = datos[1]
+                duracion = datos[2].coerceAtLeast(0)
+                if (recordar && duracion >= Reproduccion.MIN_LARGO && !arrastrando) {
+                    val ahora = System.currentTimeMillis()
+                    if (reproduciendo) {
+                        guardadoEnPausa = false
+                        if (ahora - ultimoGuardado >= 5000) {
+                            Reproduccion.guardarPosicion(ctx, idVideo, posicion, duracion)
+                            ultimoGuardado = ahora
+                        }
+                    } else if (!guardadoEnPausa) {
+                        Reproduccion.guardarPosicion(ctx, idVideo, posicion, duracion)
+                        guardadoEnPausa = true
+                    }
+                }
             }
             delay(250)
         }
@@ -579,7 +653,7 @@ private fun VisorInterno(
                         alDobleToqueVideo = {
                             val v = video
                             if (v != null) {
-                                if (v.isPlaying) { v.pause(); reproduciendo = false }
+                                if (reproduciendo) { v.pause(); reproduciendo = false }
                                 else {
                                     if (duracion > 0 && posicion >= duracion - 300) v.seekTo(0)
                                     v.start(); reproduciendo = true
@@ -589,7 +663,7 @@ private fun VisorInterno(
                         alSaltoVideo = { delta ->
                             val v = video
                             if (v != null && duracion > 0) {
-                                val destino = (v.currentPosition + delta).coerceIn(0, duracion)
+                                val destino = (posicion + delta).coerceIn(0, duracion)
                                 v.seekTo(destino)
                                 posicion = destino
                                 indicador = IndicadorGesto(
@@ -766,7 +840,7 @@ private fun VisorInterno(
                                 IconButton(onClick = {
                                     val v = video
                                     if (v != null) {
-                                        if (v.isPlaying) { v.pause(); reproduciendo = false }
+                                        if (reproduciendo) { v.pause(); reproduciendo = false }
                                         else {
                                             if (duracion > 0 && posicion >= duracion - 300) v.seekTo(0)
                                             v.start(); reproduciendo = true

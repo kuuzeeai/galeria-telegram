@@ -47,6 +47,32 @@ object Reproduccion {
     fun fijarAutomatica(ctx: Context, valor: Boolean) {
         prefs(ctx).edit().putBoolean("reproduccion_automatica", valor).apply()
     }
+
+    /** true = los videos largos se retoman donde se dejaron. */
+    fun reanudar(ctx: Context) = prefs(ctx).getBoolean("reanudar_videos", true)
+
+    fun fijarReanudar(ctx: Context, valor: Boolean) {
+        prefs(ctx).edit().putBoolean("reanudar_videos", valor).apply()
+    }
+
+    /** Desde esta duración (ms) un video se considera largo y se recuerda dónde quedó. */
+    const val MIN_LARGO = 5 * 60 * 1000
+
+    fun posicionGuardada(ctx: Context, id: Long): Int = prefs(ctx).getInt("pos_video_$id", 0)
+
+    fun guardarPosicion(ctx: Context, id: Long, pos: Int, duracion: Int) {
+        val e = prefs(ctx).edit()
+        if (pos > duracion - 10_000) e.remove("pos_video_$id")
+        else if (pos >= 10_000) e.putInt("pos_video_$id", pos)
+        e.apply()
+    }
+
+    /** true = en modo Reels los videos salen en orden aleatorio. */
+    fun reelsAleatorio(ctx: Context) = prefs(ctx).getBoolean("reels_aleatorio", false)
+
+    fun fijarReelsAleatorio(ctx: Context, valor: Boolean) {
+        prefs(ctx).edit().putBoolean("reels_aleatorio", valor).apply()
+    }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
@@ -56,6 +82,8 @@ fun PanelReproduccion() {
     var tactiles by remember { mutableStateOf(Reproduccion.tactiles(ctx)) }
     var automatica by remember { mutableStateOf(Reproduccion.automatica(ctx)) }
     var reels by remember { mutableStateOf(Reproduccion.reels(ctx)) }
+    var aleatorio by remember { mutableStateOf(Reproduccion.reelsAleatorio(ctx)) }
+    var reanudar by remember { mutableStateOf(Reproduccion.reanudar(ctx)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -116,6 +144,44 @@ fun PanelReproduccion() {
                 "siguiente o al anterior (solo videos, y cada uno se repite hasta que cambies). El " +
                 "volumen y el brillo siguen en los lados. Con los controles táctiles desactivados, el " +
                 "deslizar funciona en toda la pantalla. Las fotos se ven como siempre.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Text(
+                "Reels en orden aleatorio",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = aleatorio,
+                enabled = reels,
+                onCheckedChange = { aleatorio = it; Reproduccion.fijarReelsAleatorio(ctx, it) },
+                thumbContent = if (aleatorio) {
+                    { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(SwitchDefaults.IconSize)) }
+                } else null
+            )
+        }
+        Text(
+            "Solo con el modo Reels activado: el video que abres sale primero y los demás se mezclan.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Text(
+                "Retomar videos largos",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = reanudar,
+                onCheckedChange = { reanudar = it; Reproduccion.fijarReanudar(ctx, it) },
+                thumbContent = if (reanudar) {
+                    { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(SwitchDefaults.IconSize)) }
+                } else null
+            )
+        }
+        Text(
+            "Los videos de más de 5 minutos continúan donde los dejaste. Los videos de menos de 8 " +
+                "segundos y los GIF se repiten solos.",
             style = MaterialTheme.typography.bodySmall
         )
         Text(

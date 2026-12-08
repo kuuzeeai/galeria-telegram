@@ -112,7 +112,9 @@ class ItemGaleria(
     val fecha: Int,
     val mini: ByteArray?,
     /** true si la foto es vertical según su miniatura de Telegram; null si no se sabe. */
-    val vertical: Boolean? = null
+    val vertical: Boolean? = null,
+    /** Peso del archivo en bytes (0 si no se sabe). */
+    val tamano: Long = 0L
 )
 
 private val EXT_IMG = listOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp")
@@ -158,7 +160,8 @@ private suspend fun leerCanal(canal: Long, c: TdlClient, estricto: Boolean): Lis
                         ItemGaleria(
                             m.id, d.fileName, vid, d.thumbnail?.file?.id,
                             d.document.id, m.date, d.minithumbnail?.data,
-                            if (an > 0 && al > 0) al > an else null
+                            if (an > 0 && al > 0) al > an else null,
+                            tamano = d.document.size.toLong()
                         )
                     )
                 }
