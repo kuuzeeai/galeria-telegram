@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.kuzeai.galeriatelegram
 
@@ -152,9 +152,10 @@ internal fun Cuadricula(
                 }
             }
             grupos.forEach { g ->
-                item(key = "dia-${g.dia.toEpochDay()}", span = { GridItemSpan(maxLineSpan) }) {
+                stickyHeader(key = "dia-${g.dia.toEpochDay()}") {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -381,7 +382,7 @@ private fun Celda(
             LocalContext.current.resources.displayMetrics.density / 4f).roundToInt().coerceAtLeast(96)
         Miniatura(item, lado, true, Modifier.fillMaxSize(), ajustar = true)
         if (item.esVideo) {
-            InsigniaVideo(Modifier.align(Alignment.BottomStart).padding(8.dp))
+            DuracionVideo(item.id, Modifier.align(Alignment.BottomStart).padding(6.dp))
         }
         if (favorito) {
             Icon(

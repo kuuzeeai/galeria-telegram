@@ -242,6 +242,7 @@ private fun PaginaVisor(
                                 setOnPreparedListener { mp ->
                                     fijarMotor(mp)
                                     val dur = mp.duration
+                                    Duraciones.guardar(ctxPagina, item.id, dur)
                                     // Videos muy cortos (como un GIF) se repiten solos
                                     mp.isLooping = bucle || dur in 1..8000
                                     val guardado = if (reanudar && dur >= Reproduccion.MIN_LARGO)

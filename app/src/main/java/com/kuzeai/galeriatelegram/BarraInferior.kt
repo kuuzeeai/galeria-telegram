@@ -47,6 +47,7 @@ fun BarraInferior(
     alBuscar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (Apariencia.seleccionando > 0) return
     Row(
         modifier = modifier
             .fillMaxWidth()

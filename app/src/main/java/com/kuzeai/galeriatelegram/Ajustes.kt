@@ -92,6 +92,14 @@ fun Ajustes(
                 SubSeccion("Descargar todo") { PanelRespaldo() }
             }
             TarjetaAjuste(
+                titulo = "Apariencia",
+                icono = R.drawable.ic_galeria,
+                forma = MaterialShapes.Sunny.toShape(),
+                desplegable = true
+            ) {
+                PanelApariencia()
+            }
+            TarjetaAjuste(
                 titulo = "Reproducción",
                 icono = R.drawable.ic_play,
                 forma = MaterialShapes.Cookie12Sided.toShape(),

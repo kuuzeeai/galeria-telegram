@@ -119,7 +119,7 @@ fun AppTheme(content: @Composable () -> Unit) {
         if (oscuro) darkColorScheme() else lightColorScheme()
     }
     androidx.compose.material3.MaterialExpressiveTheme(
-        colorScheme = colores,
+        colorScheme = if (oscuro && Apariencia.negro(context)) colores.negroPuro() else colores,
         motionScheme = MotionScheme.expressive(),
         content = content
     )
