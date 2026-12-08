@@ -188,6 +188,10 @@ fun Pantalla() {
     // Carpeta privada: lo que está dentro se esconde de Galería, Álbumes, Favoritos y la búsqueda
     var privados by remember { mutableStateOf(Privada.leer(ctx)) }
     var verPrivada by remember { mutableStateOf(false) }
+    var verCapturas by remember { mutableStateOf(false) }
+    var verDuplicados by remember { mutableStateOf(false) }
+    var ordenBurbujas by remember { mutableStateOf(OrdenBurbujas.leer(ctx)) }
+    var portadas by remember { mutableStateOf(Portadas.leer(ctx)) }
     val guardarPrivados = { nuevo: Set<Long> ->
         privados = nuevo
         Privada.guardar(ctx, nuevo)
@@ -322,6 +326,18 @@ fun Pantalla() {
                         albumes = albumes,
                         guardarAlbumes = guardarAlbumes,
                         alFavoritos = { busqueda = false; pestana = 2 },
+                        alCapturas = { verCapturas = true },
+                        alDuplicados = { verDuplicados = true },
+                        ordenBurbujas = ordenBurbujas,
+                        alOrdenarBurbujas = { nuevo ->
+                            ordenBurbujas = nuevo
+                            OrdenBurbujas.guardar(ctx, nuevo)
+                        },
+                        portadas = portadas,
+                        alPortada = { n, id ->
+                            portadas = if (id < 0) portadas - n else portadas + (n to id)
+                            Portadas.guardar(ctx, portadas)
+                        },
                         alPrivada = { verPrivada = true },
                         alAgregar = { agregarAAlbum = it },
                         alPapelera = { verPapelera = true },
@@ -393,6 +409,30 @@ fun Pantalla() {
                             alCerrar = { agregarAAlbum = null }
                         )
                     }
+                }
+                if (verCapturas) {
+                    PantallaCapturas(
+                        modifier = Modifier.zIndex(3f),
+                        elementos = visibles,
+                        alCargar = alCargarVisibles,
+                        favoritos = favoritos,
+                        alFavorito = alFavorito,
+                        albumes = albumes,
+                        guardarAlbumes = guardarAlbumes,
+                        alCerrar = { verCapturas = false }
+                    )
+                }
+                if (verDuplicados) {
+                    PantallaDuplicados(
+                        modifier = Modifier.zIndex(3f),
+                        elementos = visibles,
+                        alCargar = alCargarVisibles,
+                        favoritos = favoritos,
+                        alFavorito = alFavorito,
+                        albumes = albumes,
+                        guardarAlbumes = guardarAlbumes,
+                        alCerrar = { verDuplicados = false }
+                    )
                 }
                 if (verPapelera) {
                     // Al abrirla también se revisa si algo ya cumplió los 30 días

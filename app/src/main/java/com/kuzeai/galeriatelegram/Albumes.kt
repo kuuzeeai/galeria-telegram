@@ -31,6 +31,12 @@ fun Albumes(
     alFavorito: (ItemGaleria) -> Unit,
     albumes: Map<String, Set<Long>>,
     guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
+    alCapturas: () -> Unit = {},
+    alDuplicados: () -> Unit = {},
+    ordenBurbujas: List<String> = OrdenBurbujas.porDefecto,
+    alOrdenarBurbujas: (List<String>) -> Unit = {},
+    portadas: Map<String, Long> = emptyMap(),
+    alPortada: (String, Long) -> Unit = { _, _ -> },
     alFavoritos: () -> Unit = {},
     alPrivada: () -> Unit = {},
     alPapelera: () -> Unit = {},
@@ -47,6 +53,11 @@ fun Albumes(
             elementos = elementos,
             albumes = albumes,
             alFavoritos = alFavoritos,
+            alCapturas = alCapturas,
+            alDuplicados = alDuplicados,
+            ordenBurbujas = ordenBurbujas,
+            alOrdenarBurbujas = alOrdenarBurbujas,
+            portadas = portadas,
             alPrivada = alPrivada,
             alPapelera = alPapelera,
             alAjustes = alAjustes,
@@ -67,16 +78,20 @@ fun Albumes(
             guardarAlbumes = guardarAlbumes,
             atras = { albumAbierto = null },
             alAgregar = { alAgregar(actual) },
+            alPortada = { id -> alPortada(actual, id) },
             alRenombrar = { n ->
                 if (n.isNotBlank() && (n == actual || n !in albumes)) {
                     val nuevo = LinkedHashMap<String, Set<Long>>()
                     for ((k, v) in albumes) nuevo[if (k == actual) n else k] = v
                     guardarAlbumes(nuevo)
+                    portadas[actual]?.let { alPortada(n, it) }
+                    if (n != actual) alPortada(actual, -1L)
                     albumAbierto = n
                 }
             },
             alEliminar = {
                 guardarAlbumes(albumes - actual)
+                alPortada(actual, -1L)
                 albumAbierto = null
             }
         )
@@ -90,6 +105,11 @@ private fun ListaAlbumes(
     albumes: Map<String, Set<Long>>,
     alAbrir: (String) -> Unit,
     alCrear: (String) -> Unit,
+    portadas: Map<String, Long> = emptyMap(),
+    ordenBurbujas: List<String> = OrdenBurbujas.porDefecto,
+    alOrdenarBurbujas: (List<String>) -> Unit = {},
+    alCapturas: () -> Unit = {},
+    alDuplicados: () -> Unit = {},
     alFavoritos: () -> Unit = {},
     alPrivada: () -> Unit = {},
     alPapelera: () -> Unit = {},
@@ -118,25 +138,25 @@ private fun ListaAlbumes(
                     val ids = albumes[n] ?: emptySet()
                     elementos?.filter { it.id in ids } ?: emptyList()
                 }
-                TarjetaAlbum(n, fotos) { alAbrir(n) }
+                TarjetaAlbum(n, fotos, fotos.firstOrNull { it.id == portadas[n] }) { alAbrir(n) }
             }
             item(key = "crear-album") {
                 TarjetaCrear { nombre = ""; creando = true }
             }
             item(key = "colecciones", span = { GridItemSpan(maxLineSpan) }) {
-                Column(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BurbujaColeccion(R.drawable.ic_corazon_lleno, "Favoritos", Modifier.weight(1f), alFavoritos)
-                        BurbujaColeccion(R.drawable.ic_candado, "Carpeta privada", Modifier.weight(1f), alPrivada)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BurbujaColeccion(R.drawable.ic_borrar, "Papelera", Modifier.weight(1f), alPapelera)
-                        BurbujaColeccion(R.drawable.ic_ajustes, "Ajustes", Modifier.weight(1f), alAjustes)
-                    }
-                }
+                BurbujasColeccion(
+                    orden = ordenBurbujas,
+                    burbujas = mapOf(
+                        "favoritos" to DatosBurbuja(R.drawable.ic_corazon_lleno, "Favoritos", alFavoritos),
+                        "capturas" to DatosBurbuja(R.drawable.ic_captura, "Capturas", alCapturas),
+                        "duplicados" to DatosBurbuja(R.drawable.ic_duplicados, "Duplicados", alDuplicados),
+                        "privada" to DatosBurbuja(R.drawable.ic_candado, "Carpeta privada", alPrivada),
+                        "papelera" to DatosBurbuja(R.drawable.ic_borrar, "Papelera", alPapelera),
+                        "ajustes" to DatosBurbuja(R.drawable.ic_ajustes, "Ajustes", alAjustes)
+                    ),
+                    alOrdenar = alOrdenarBurbujas,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
     }
@@ -164,7 +184,12 @@ private fun ListaAlbumes(
 }
 
 @Composable
-private fun TarjetaAlbum(nombre: String, fotos: List<ItemGaleria>, alTocar: () -> Unit) {
+private fun TarjetaAlbum(
+    nombre: String,
+    fotos: List<ItemGaleria>,
+    portada: ItemGaleria?,
+    alTocar: () -> Unit
+) {
     Column(Modifier.fillMaxWidth()) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f)
@@ -172,7 +197,9 @@ private fun TarjetaAlbum(nombre: String, fotos: List<ItemGaleria>, alTocar: () -
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable(onClick = alTocar)
         ) {
-            Column(Modifier.fillMaxSize()) {
+            if (portada != null) {
+                Miniatura(portada, 480, true, Modifier.fillMaxSize())
+            } else Column(Modifier.fillMaxSize()) {
                 for (fila in 0..1) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         for (col in 0..1) {
@@ -274,7 +301,8 @@ private fun DetalleAlbum(
     atras: () -> Unit,
     alAgregar: () -> Unit,
     alRenombrar: (String) -> Unit,
-    alEliminar: () -> Unit
+    alEliminar: () -> Unit,
+    alPortada: (Long) -> Unit = {}
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val estado = rememberLazyGridState()
@@ -342,7 +370,8 @@ private fun DetalleAlbum(
                     alCargar = alCargar,
                     albumes = albumes,
                     guardarAlbumes = guardarAlbumes,
-                    albumActual = nombre
+                    albumActual = nombre,
+                    alPortada = { x -> alPortada(x.id) }
                 ) { navegables = lista; abierto = it }
             }
         }

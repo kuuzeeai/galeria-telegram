@@ -65,6 +65,7 @@ internal fun CuadriculaSeleccionable(
     albumActual: String? = null,
     cabecera: (@Composable () -> Unit)? = null,
     alSacar: ((List<ItemGaleria>) -> Unit)? = null,
+    alPortada: ((ItemGaleria) -> Unit)? = null,
     alTocar: (ItemGaleria) -> Unit
 ) {
     var marcados by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -94,6 +95,7 @@ internal fun CuadriculaSeleccionable(
                 guardarAlbumes = guardarAlbumes,
                 albumActual = albumActual,
                 alSacar = alSacar,
+                alPortada = alPortada,
                 alTodo = { marcados = lista.map { it.id }.toSet() },
                 alSalir = { marcados = emptySet() }
             )
@@ -111,6 +113,7 @@ private fun BarraSeleccion(
     guardarAlbumes: (Map<String, Set<Long>>) -> Unit,
     albumActual: String?,
     alSacar: ((List<ItemGaleria>) -> Unit)?,
+    alPortada: ((ItemGaleria) -> Unit)?,
     alTodo: () -> Unit,
     alSalir: () -> Unit
 ) {
@@ -205,6 +208,16 @@ private fun BarraSeleccion(
             }
             IconButton(onClick = { nueva = ""; dialogo = 1 }, enabled = !ocupado) {
                 Icon(painterResource(R.drawable.ic_almacen), contentDescription = "Agregar al álbum")
+            }
+            if (alPortada != null && elegidos.size == 1) {
+                TextButton(
+                    onClick = {
+                        alPortada(elegidos[0])
+                        Toast.makeText(ctx, "Portada del álbum cambiada", Toast.LENGTH_SHORT).show()
+                        alSalir()
+                    },
+                    enabled = !ocupado
+                ) { Text("Portada") }
             }
             if (alSacar != null) {
                 IconButton(onClick = { alSacar(elegidos); alSalir() }, enabled = !ocupado) {
